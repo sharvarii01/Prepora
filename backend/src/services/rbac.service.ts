@@ -146,7 +146,20 @@ export async function createCustomRole(params: {
     throw ApiError.conflict(`Role '${normalizedName}' already exists.`, "ROLE_ALREADY_EXISTS");
   }
 
-  const permissions = await Permission.find({ key: { $in: params.permissionKeys } }).lean();
+  const normalizedKeys = params.permissionKeys.map((k) => k.toLowerCase().trim());
+  if (params.actor.role !== "administrator" && normalizedKeys.length > 0) {
+    const { permissions: actorPerms } = await resolveRolePermissions(params.actor.role);
+    const actorPermSet = new Set(actorPerms);
+    const disallowed = normalizedKeys.filter((k) => !actorPermSet.has(k));
+    if (disallowed.length > 0) {
+      throw ApiError.forbidden(
+        "Cannot grant permissions you do not hold.",
+        "PRIVILEGE_ESCALATION_BLOCKED"
+      );
+    }
+  }
+
+  const permissions = await Permission.find({ key: { $in: normalizedKeys } }).lean();
   const role = await Role.create({
     name: normalizedName,
     displayName: params.displayName.trim(),
@@ -198,6 +211,24 @@ export async function syncRolePermissions(params: {
   }
 
   const requestedKeys = new Set(params.permissionKeys.map((k) => k.toLowerCase().trim()));
+
+  if (params.actor.role !== "administrator") {
+    if (role.name === params.actor.role.toLowerCase().trim()) {
+      throw ApiError.forbidden(
+        "You cannot edit your own role's permissions.",
+        "PRIVILEGE_ESCALATION_BLOCKED"
+      );
+    }
+    const { permissions: actorPerms } = await resolveRolePermissions(params.actor.role);
+    const actorPermSet = new Set(actorPerms);
+    const disallowed = Array.from(requestedKeys).filter((k) => !actorPermSet.has(k));
+    if (disallowed.length > 0) {
+      throw ApiError.forbidden(
+        "Cannot grant permissions you do not hold.",
+        "PRIVILEGE_ESCALATION_BLOCKED"
+      );
+    }
+  }
 
   // Protect core administrator permissions so admins cannot lock themselves out
   if (role.name === "administrator") {
@@ -305,11 +336,32 @@ export async function assignUserRole(params: {
   }
 
   if (String(targetUser._id) === String(params.actor._id) && targetRole.name !== targetUser.role) {
+    if (params.actor.role !== "administrator") {
+      throw ApiError.forbidden(
+        "You cannot change your own role.",
+        "PRIVILEGE_ESCALATION_BLOCKED"
+      );
+    }
     throw ApiError.badRequest(
       "You cannot change your own role.",
       undefined,
       "CANNOT_MODIFY_SELF_ROLE"
     );
+  }
+
+  if (params.actor.role !== "administrator") {
+    const [{ permissions: actorPerms }, { permissions: targetRolePerms }] = await Promise.all([
+      resolveRolePermissions(params.actor.role),
+      resolveRolePermissions(targetRole.name),
+    ]);
+    const actorPermSet = new Set(actorPerms);
+    const disallowed = targetRolePerms.filter((k) => !actorPermSet.has(k));
+    if (disallowed.length > 0) {
+      throw ApiError.forbidden(
+        "Cannot assign a role containing permissions you do not hold.",
+        "PRIVILEGE_ESCALATION_BLOCKED"
+      );
+    }
   }
 
   if (targetUser.role === "administrator" && targetRole.name !== "administrator") {

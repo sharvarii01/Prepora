@@ -148,18 +148,9 @@ function ReadinessContent() {
   const [targetRole, setTargetRole] = React.useState("Software Engineer");
   const [isUploading, setIsUploading] = React.useState(false);
 
-  // Self-assessment dialog state
+  // Self-assessment dialog state (track ONLY sliders the user actually touches)
   const [assessOpen, setAssessOpen] = React.useState(false);
-  const [ratings, setRatings] = React.useState<Record<SkillCategory, number>>({
-    programming_languages: 60,
-    dsa: 55,
-    dbms: 60,
-    web_development: 60,
-    core_cs: 55,
-    problem_solving: 60,
-    communication: 65,
-    domain_specific: 50,
-  });
+  const [ratings, setRatings] = React.useState<Partial<Record<SkillCategory, number>>>({});
   const [isAssessing, setIsAssessing] = React.useState(false);
 
   // Roadmap state
@@ -215,11 +206,19 @@ function ReadinessContent() {
   };
 
   const handleSubmitSelfAssessment = async () => {
+    const submitted = SKILL_LIST.filter((s) => ratings[s.category] !== undefined).map((s) => ({
+      category: s.category,
+      score: ratings[s.category]!,
+    }));
+    if (submitted.length === 0) {
+      toast.error("Adjust at least one skill slider before saving.");
+      return;
+    }
+
     setIsAssessing(true);
     try {
-      await submitSkillSelfAssessment(
-        SKILL_LIST.map((s) => ({ category: s.category, score: ratings[s.category] }))
-      );
+      await submitSkillSelfAssessment(submitted);
+      setRatings({});
       setAssessOpen(false);
       toast.success("Skill assessment recorded & readiness recalculated.");
       await load();
@@ -707,22 +706,27 @@ function ReadinessContent() {
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 py-2">
-                    {SKILL_LIST.map((s) => (
-                      <div key={s.category} className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <Label>{s.label}</Label>
-                          <span className="font-mono">{ratings[s.category]}/100</span>
+                    {SKILL_LIST.map((s) => {
+                      const touchedValue = ratings[s.category];
+                      return (
+                        <div key={s.category} className="space-y-1.5">
+                          <div className="flex items-center justify-between text-xs">
+                            <Label>{s.label}</Label>
+                            <span className="font-mono text-muted-foreground">
+                              {touchedValue !== undefined ? `${touchedValue}/100` : "Not rated"}
+                            </span>
+                          </div>
+                          <Slider
+                            value={[touchedValue ?? 50]}
+                            onValueChange={([v]) =>
+                              setRatings((prev) => ({ ...prev, [s.category]: v }))
+                            }
+                            max={100}
+                            step={5}
+                          />
                         </div>
-                        <Slider
-                          value={[ratings[s.category]]}
-                          onValueChange={([v]) =>
-                            setRatings((prev) => ({ ...prev, [s.category]: v }))
-                          }
-                          max={100}
-                          step={5}
-                        />
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                   <DialogFooter>
                     <Button variant="outline" onClick={() => setAssessOpen(false)}>

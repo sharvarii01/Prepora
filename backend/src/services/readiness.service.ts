@@ -232,49 +232,60 @@ export async function computeSkillAssessment(
     bumpIfMentioned("core_cs", ["operating system", "network", "oop", "docker", "linux", "system design"]);
   }
 
-  // Apply candidate self-assessment ratings (provided now OR carried from previous assessment)
+  // Apply candidate self-assessment ratings ONLY from explicit persisted selfRatings (never legacy skills[])
   const selfMap = new Map<SkillCategory, number>();
+  if (previousAssessment && Array.isArray(previousAssessment.selfRatings)) {
+    for (const sr of previousAssessment.selfRatings) {
+      selfMap.set(sr.category, clampScore(sr.score));
+    }
+  }
   if (selfRatings && selfRatings.length > 0) {
     for (const sr of selfRatings) {
       selfMap.set(sr.category, clampScore(sr.score));
     }
-  } else if (previousAssessment) {
-    for (const s of previousAssessment.skills) {
-      if (s.source === "self_check") {
-        selfMap.set(s.category, s.score);
-      }
-    }
   }
 
-  for (const [cat, score] of selfMap.entries()) {
-    const b = buckets.get(cat)!;
-    // Keep self-check only as baseline when no evaluated interview/simulation evidence exists,
-    // or lightly blended (25% weight) so real evidence always dominates!
-    if (b.scores.length === 0) {
-      b.scores.push(score);
-      b.sources.add("self_check");
-    } else {
-      const currentAvg = avg(b.scores);
-      b.scores.push(Math.round(currentAvg * 0.75 + score * 0.25));
-      b.sources.add("self_check");
-    }
-  }
+  const persistedSelfRatings = Array.from(selfMap.entries()).map(([category, score]) => ({
+    category,
+    score,
+  }));
 
   const skills: ISkillScoreEntry[] = SKILL_CATEGORIES.map((category) => {
     const b = buckets.get(category)!;
-    const score = b.scores.length > 0 ? avg(b.scores) : 0;
-    const source: ISkillScoreEntry["source"] =
-      b.sources.size > 1
-        ? "combined"
-        : b.sources.size === 1
-          ? Array.from(b.sources)[0]
-          : "self_check";
+    const hasEvidence = b.scores.length > 0;
+    const hasSelf = selfMap.has(category);
+    const selfScore = hasSelf ? selfMap.get(category)! : 0;
+
+    let score = 0;
+    let evidenceCount = b.scores.length;
+    let source: ISkillScoreEntry["source"] = "self_check";
+
+    if (hasEvidence && hasSelf) {
+      // Blend each explicit user rating ONCE: 75% evidence average + 25% self rating
+      const evidenceAvg = avg(b.scores);
+      score = clampScore(Math.round(evidenceAvg * 0.75 + selfScore * 0.25));
+      evidenceCount = b.scores.length + 1;
+      source = "combined";
+    } else if (hasEvidence) {
+      score = clampScore(avg(b.scores));
+      evidenceCount = b.scores.length;
+      source = b.sources.size > 1 ? "combined" : Array.from(b.sources)[0];
+    } else if (hasSelf) {
+      score = clampScore(selfScore);
+      evidenceCount = 1;
+      source = "self_check";
+    } else {
+      // Unrated skill with no evidence: excluded from averages
+      score = 0;
+      evidenceCount = 0;
+      source = "self_check";
+    }
 
     return {
       category,
       label: SKILL_CATEGORY_LABELS[category],
-      score: clampScore(score),
-      evidenceCount: b.scores.length,
+      score,
+      evidenceCount,
       source,
     };
   });
@@ -285,12 +296,13 @@ export async function computeSkillAssessment(
   const assessment = await SkillAssessment.create({
     userId,
     skills,
+    selfRatings: persistedSelfRatings,
     overallTechnicalScore,
     evidenceSummary: {
       interviewReportsUsed: interviewReports.length,
       companyReportsUsed: companyReports.length,
       hasResumeData: Boolean(latestResume),
-      hasSelfRatings: selfMap.size > 0,
+      hasSelfRatings: persistedSelfRatings.length > 0,
     },
     assessedAt: new Date(),
   });
@@ -305,7 +317,8 @@ export async function recalculatePlacementReadiness(
     | "skill_assessment"
     | "manual_recalculate"
     | "roadmap_progress"
-    | "weights_updated" = "manual_recalculate"
+    | "weights_updated" = "manual_recalculate",
+  selfRatings?: Array<{ category: SkillCategory; score: number }>
 ) {
   const [config, latestResume, interviewReports, companyReports, existingHistory, activeRoadmap] =
     await Promise.all([
@@ -317,7 +330,7 @@ export async function recalculatePlacementReadiness(
       LearningRoadmap.findOne({ userId, isActive: true }),
     ]);
 
-  const latestAssessment = await computeSkillAssessment(userId);
+  const latestAssessment = await computeSkillAssessment(userId, selfRatings);
 
   const allInterviewScores = [
     ...interviewReports.map((r) => r.overallScore),

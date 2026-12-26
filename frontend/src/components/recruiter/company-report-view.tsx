@@ -141,7 +141,7 @@ export function CompanyReportView({
               {meetsStrong ? "Above Strong" : meetsPassing ? "Meets Benchmark" : "Below Benchmark"}
             </Badge>
           }
-          description={`${report.companyName} · ${report.targetRole}`}
+          description={`${report.companyName} · ${report.targetRole}. Skipped and unanswered questions count as 0.`}
         />
         <StatCard
           label="Simulation Benchmark"
@@ -238,7 +238,10 @@ export function CompanyReportView({
 
       {/* Rubric + Standards */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <DashboardCard title="Evaluation Rubric Breakdown">
+        <DashboardCard
+          title="Evaluation Rubric Breakdown"
+          description="Dimension averages cover answered questions only; skipped and unanswered questions count as 0 in Overall Score."
+        >
           <div className="space-y-4">
             {dimensions.map((d) => (
               <div key={d.label} className="space-y-1.5">

@@ -32,9 +32,15 @@ export interface ISkillScoreEntry {
   source: "interview" | "simulation" | "resume" | "self_check" | "combined";
 }
 
+export interface IUserSelfRating {
+  category: SkillCategory;
+  score: number;
+}
+
 export interface ISkillAssessment extends Document {
   userId: mongoose.Types.ObjectId;
   skills: ISkillScoreEntry[];
+  selfRatings: IUserSelfRating[];
   overallTechnicalScore: number;
   evidenceSummary: {
     interviewReportsUsed: number;
@@ -44,6 +50,14 @@ export interface ISkillAssessment extends Document {
   };
   assessedAt: Date;
 }
+
+const userSelfRatingSchema = new Schema<IUserSelfRating>(
+  {
+    category: { type: String, enum: SKILL_CATEGORIES, required: true },
+    score: { type: Number, required: true, min: 0, max: 100 },
+  },
+  { _id: false }
+);
 
 const skillEntrySchema = new Schema<ISkillScoreEntry>(
   {
@@ -64,6 +78,7 @@ const skillAssessmentSchema = new Schema<ISkillAssessment>(
   {
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     skills: { type: [skillEntrySchema], default: [] },
+    selfRatings: { type: [userSelfRatingSchema], default: [] },
     overallTechnicalScore: { type: Number, required: true, min: 0, max: 100 },
     evidenceSummary: {
       interviewReportsUsed: { type: Number, default: 0 },

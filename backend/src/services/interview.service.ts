@@ -77,7 +77,8 @@ function serializeAnswer(a: IInterviewAnswer) {
 }
 
 async function buildConversationHistory(
-  interviewId: mongoose.Types.ObjectId
+  interviewId: mongoose.Types.ObjectId,
+  pendingEntry?: ConversationHistoryEntry
 ): Promise<ConversationHistoryEntry[]> {
   const [questions, answers] = await Promise.all([
     InterviewQuestion.find({ interviewId }).sort({ questionNumber: 1 }),
@@ -86,7 +87,7 @@ async function buildConversationHistory(
 
   const answerByQuestionId = new Map(answers.map((a) => [String(a.questionId), a]));
 
-  return questions
+  const history = questions
     .filter((q) => q.status !== "pending")
     .map((q) => {
       const ans = answerByQuestionId.get(String(q._id));
@@ -101,6 +102,11 @@ async function buildConversationHistory(
         overallScore: ans?.evaluation?.overallScore ?? null,
       };
     });
+
+  if (pendingEntry) {
+    history.push(pendingEntry);
+  }
+  return history;
 }
 
 function avg(values: number[]): number {
@@ -108,20 +114,54 @@ function avg(values: number[]): number {
   return Math.round(values.reduce((sum, n) => sum + n, 0) / values.length);
 }
 
-async function finalizeAndGenerateReport(interview: IInterview) {
-  const existingReport = await InterviewReport.findOne({ interviewId: interview._id });
-  if (existingReport) {
-    return existingReport;
-  }
+interface PendingReportAnswer {
+  questionId: mongoose.Types.ObjectId;
+  answerText: string;
+  isSkipped: boolean;
+  evaluation: IAnswerEvaluation | null;
+}
 
-  const [questions, answers] = await Promise.all([
+interface ReportComputation {
+  overallScore: number;
+  attemptedCount: number;
+  skippedCount: number;
+  durationUsedSeconds: number;
+  dimensionAverages: IDimensionAverages;
+  topicPerformance: ITopicPerformance[];
+  narrative: Awaited<ReturnType<typeof generateReportNarrative>>;
+  now: Date;
+}
+
+async function computeInterviewReportData(
+  interview: IInterview,
+  pending?: PendingReportAnswer
+): Promise<ReportComputation> {
+  const [questions, existingAnswers] = await Promise.all([
     InterviewQuestion.find({ interviewId: interview._id }).sort({ questionNumber: 1 }),
     InterviewAnswer.find({ interviewId: interview._id }),
   ]);
 
-  const answerByQ = new Map(answers.map((a) => [String(a.questionId), a]));
-  const evaluatedAnswers = answers.filter((a) => !a.isSkipped && a.evaluation);
+  const answerByQ = new Map<
+    string,
+    { answerText: string; isSkipped: boolean; evaluation: IAnswerEvaluation | null }
+  >(
+    existingAnswers.map((a) => [
+      String(a.questionId),
+      { answerText: a.answerText, isSkipped: a.isSkipped, evaluation: a.evaluation },
+    ])
+  );
+  if (pending) {
+    answerByQ.set(String(pending.questionId), {
+      answerText: pending.answerText,
+      isSkipped: pending.isSkipped,
+      evaluation: pending.evaluation,
+    });
+  }
 
+  const allEntries = Array.from(answerByQ.values());
+  const evaluatedAnswers = allEntries.filter((a) => !a.isSkipped && a.evaluation);
+
+  // Dimension averages cover answered questions only
   const dimensionAverages: IDimensionAverages = {
     technicalAccuracy: avg(evaluatedAnswers.map((a) => a.evaluation!.technicalAccuracy)),
     conceptualUnderstanding: avg(evaluatedAnswers.map((a) => a.evaluation!.conceptualUnderstanding)),
@@ -130,9 +170,15 @@ async function finalizeAndGenerateReport(interview: IInterview) {
     communicationClarity: avg(evaluatedAnswers.map((a) => a.evaluation!.communicationClarity)),
   };
 
-  const overallScore = avg(evaluatedAnswers.map((a) => a.evaluation!.overallScore));
+  // Skipped AND unanswered questions count as 0 in overallScore
+  const totalSlots = Math.max(interview.totalQuestions, questions.length);
+  const overallScore =
+    totalSlots > 0
+      ? Math.round(
+          evaluatedAnswers.reduce((sum, a) => sum + a.evaluation!.overallScore, 0) / totalSlots
+        )
+      : 0;
 
-  // Topic-wise aggregation
   const topicBuckets = new Map<
     string,
     { scores: number[]; questionsCount: number; attemptedCount: number; skippedCount: number }
@@ -166,7 +212,7 @@ async function finalizeAndGenerateReport(interview: IInterview) {
   );
 
   const attemptedCount = evaluatedAnswers.length;
-  const skippedCount = answers.filter((a) => a.isSkipped).length;
+  const skippedCount = allEntries.filter((a) => a.isSkipped).length;
   const now = new Date();
   const durationUsedSeconds = Math.max(
     1,
@@ -183,8 +229,8 @@ async function finalizeAndGenerateReport(interview: IInterview) {
   const qaTranscript = questions
     .map((q) => {
       const ans = answerByQ.get(String(q._id));
-      if (!ans) return `Q${q.questionNumber} [${q.domain} | ${q.difficulty}]: ${q.questionText} -> Unanswered`;
-      if (ans.isSkipped) return `Q${q.questionNumber} [${q.domain} | ${q.difficulty}]: ${q.questionText} -> SKIPPED`;
+      if (!ans) return `Q${q.questionNumber} [${q.domain} | ${q.difficulty}]: ${q.questionText} -> Unanswered (counts as 0)`;
+      if (ans.isSkipped) return `Q${q.questionNumber} [${q.domain} | ${q.difficulty}]: ${q.questionText} -> SKIPPED (counts as 0)`;
       return `Q${q.questionNumber} [${q.domain} | ${q.difficulty}]: ${q.questionText}\nAnswer (score ${ans.evaluation?.overallScore ?? 0}/100): ${ans.answerText.slice(0, 500)}`;
     })
     .join("\n\n");
@@ -196,7 +242,7 @@ async function finalizeAndGenerateReport(interview: IInterview) {
           overallScore,
           attemptedCount,
           skippedCount,
-          totalQuestions: questions.length,
+          totalQuestions: totalSlots,
           dimensionAverages,
           topicSummary: topicSummary || "No topic scores recorded.",
           qaTranscript,
@@ -213,29 +259,52 @@ async function finalizeAndGenerateReport(interview: IInterview) {
           ],
         };
 
-  interview.status = "completed";
-  interview.completedAt = now;
-  interview.attemptedCount = attemptedCount;
-  interview.skippedCount = skippedCount;
-  await interview.save();
-
-  const report = await InterviewReport.create({
-    interviewId: interview._id,
-    userId: interview.userId,
+  return {
     overallScore,
-    totalQuestions: interview.totalQuestions,
     attemptedCount,
     skippedCount,
     durationUsedSeconds,
     dimensionAverages,
     topicPerformance,
+    narrative,
+    now,
+  };
+}
+
+async function finalizeAndGenerateReport(
+  interview: IInterview,
+  precomputed?: ReportComputation
+) {
+  const existingReport = await InterviewReport.findOne({ interviewId: interview._id });
+  if (existingReport) {
+    return existingReport;
+  }
+
+  const data = precomputed ?? (await computeInterviewReportData(interview));
+
+  interview.status = "completed";
+  interview.completedAt = data.now;
+  interview.attemptedCount = data.attemptedCount;
+  interview.skippedCount = data.skippedCount;
+  await interview.save();
+
+  const report = await InterviewReport.create({
+    interviewId: interview._id,
+    userId: interview.userId,
+    overallScore: data.overallScore,
+    totalQuestions: interview.totalQuestions,
+    attemptedCount: data.attemptedCount,
+    skippedCount: data.skippedCount,
+    durationUsedSeconds: data.durationUsedSeconds,
+    dimensionAverages: data.dimensionAverages,
+    topicPerformance: data.topicPerformance,
     difficultyProgression: interview.difficultyProgression,
-    strongAreas: narrative.strongAreas,
-    weakAreas: narrative.weakAreas,
-    communicationEvaluation: narrative.communicationEvaluation,
-    executiveSummary: narrative.executiveSummary,
-    recommendations: narrative.recommendations,
-    generatedAt: now,
+    strongAreas: data.narrative.strongAreas,
+    weakAreas: data.narrative.weakAreas,
+    communicationEvaluation: data.narrative.communicationEvaluation,
+    executiveSummary: data.narrative.executiveSummary,
+    recommendations: data.narrative.recommendations,
+    generatedAt: data.now,
   });
 
   return report;
@@ -416,7 +485,7 @@ export async function submitInterviewAnswer(params: {
     );
   }
 
-  // Real Gemini answer evaluation
+  // 1. Do ALL AI calls (evaluation + next question OR report narrative) BEFORE persisting any DB changes
   const evaluation: IAnswerEvaluation = await evaluateCandidateAnswer({
     domain: question.domain,
     concept: question.concept,
@@ -426,20 +495,80 @@ export async function submitInterviewAnswer(params: {
     answerText: params.answerText,
   });
 
-  // Persist answer & mark question answered
-  const answer = await InterviewAnswer.create({
-    interviewId: interview._id,
-    questionId: question._id,
-    userId: params.userId,
-    answerText: params.answerText,
-    isSkipped: false,
-    timeTakenSeconds: params.timeTakenSeconds,
-    evaluation,
-  });
+  const isFinalQuestion = question.questionNumber >= interview.totalQuestions;
+  let generatedNext: Awaited<ReturnType<typeof generateAdaptiveQuestion>> | null = null;
+  let precomputedReport: ReportComputation | null = null;
 
-  question.status = "answered";
-  question.answeredAt = new Date();
-  await question.save();
+  if (!isFinalQuestion) {
+    const nextNumber = question.questionNumber + 1;
+    const history = await buildConversationHistory(interview._id as mongoose.Types.ObjectId, {
+      questionNumber: question.questionNumber,
+      domain: question.domain,
+      concept: question.concept,
+      difficulty: question.difficulty,
+      questionText: question.questionText,
+      answerText: params.answerText,
+      isSkipped: false,
+      overallScore: evaluation.overallScore,
+    });
+    const shouldFollowUp =
+      evaluation.overallScore >= 40 && evaluation.overallScore < 85 && !question.isFollowUp;
+    const targetDomain = shouldFollowUp
+      ? question.domain
+      : pickNextDomain(interview.domains, nextNumber);
+
+    generatedNext = await generateAdaptiveQuestion({
+      domains: interview.domains,
+      targetDomain,
+      targetDifficulty: evaluation.recommendedNextDifficulty,
+      questionNumber: nextNumber,
+      totalQuestions: interview.totalQuestions,
+      coveredConcepts: interview.coveredConcepts,
+      history,
+      shouldFollowUp,
+    });
+  } else {
+    precomputedReport = await computeInterviewReportData(interview, {
+      questionId: question._id as mongoose.Types.ObjectId,
+      answerText: params.answerText,
+      isSkipped: false,
+      evaluation,
+    });
+  }
+
+  // 2. Atomically claim the pending question to guard against concurrent double submits
+  const claimed = await InterviewQuestion.findOneAndUpdate(
+    { _id: question._id, status: "pending" },
+    { $set: { status: "answered", answeredAt: new Date() } },
+    { new: true }
+  );
+  if (!claimed) {
+    throw ApiError.conflict(
+      "This question has already been answered or skipped.",
+      "QUESTION_ALREADY_HANDLED"
+    );
+  }
+
+  let answer: IInterviewAnswer;
+  try {
+    answer = await InterviewAnswer.create({
+      interviewId: interview._id,
+      questionId: question._id,
+      userId: params.userId,
+      answerText: params.answerText,
+      isSkipped: false,
+      timeTakenSeconds: params.timeTakenSeconds,
+      evaluation,
+    });
+  } catch (err) {
+    if (typeof err === "object" && err !== null && (err as { code?: number }).code === 11000) {
+      throw ApiError.conflict(
+        "This question has already been answered or skipped.",
+        "QUESTION_ALREADY_HANDLED"
+      );
+    }
+    throw err;
+  }
 
   // Update current step score in progression
   const currentStep = interview.difficultyProgression.find(
@@ -452,51 +581,32 @@ export async function submitInterviewAnswer(params: {
   interview.attemptedCount += 1;
   interview.currentDifficulty = evaluation.recommendedNextDifficulty;
 
-  const isFinalQuestion = question.questionNumber >= interview.totalQuestions;
   let nextQuestion = null;
   let report = null;
 
-  if (!isFinalQuestion) {
+  if (!isFinalQuestion && generatedNext) {
     const nextNumber = question.questionNumber + 1;
-    const history = await buildConversationHistory(interview._id as mongoose.Types.ObjectId);
-    const shouldFollowUp =
-      evaluation.overallScore >= 40 && evaluation.overallScore < 85 && !question.isFollowUp;
-    const targetDomain = shouldFollowUp
-      ? question.domain
-      : pickNextDomain(interview.domains, nextNumber);
-
-    const generated = await generateAdaptiveQuestion({
-      domains: interview.domains,
-      targetDomain,
-      targetDifficulty: evaluation.recommendedNextDifficulty,
-      questionNumber: nextNumber,
-      totalQuestions: interview.totalQuestions,
-      coveredConcepts: interview.coveredConcepts,
-      history,
-      shouldFollowUp,
-    });
-
     const createdQ = await InterviewQuestion.create({
       interviewId: interview._id,
       userId: params.userId,
       questionNumber: nextNumber,
-      domain: generated.domain,
-      concept: generated.concept,
-      difficulty: generated.difficulty,
-      questionText: generated.questionText,
-      isFollowUp: generated.isFollowUp,
-      expectedKeyPoints: generated.expectedKeyPoints,
+      domain: generatedNext.domain,
+      concept: generatedNext.concept,
+      difficulty: generatedNext.difficulty,
+      questionText: generatedNext.questionText,
+      isFollowUp: generatedNext.isFollowUp,
+      expectedKeyPoints: generatedNext.expectedKeyPoints,
       status: "pending",
       askedAt: new Date(),
     });
 
     interview.currentQuestionNumber = nextNumber;
-    if (!interview.coveredConcepts.includes(generated.concept)) {
-      interview.coveredConcepts.push(generated.concept);
+    if (!interview.coveredConcepts.includes(generatedNext.concept)) {
+      interview.coveredConcepts.push(generatedNext.concept);
     }
     interview.difficultyProgression.push({
       questionNumber: nextNumber,
-      difficulty: generated.difficulty,
+      difficulty: generatedNext.difficulty,
       score: null,
       reason: evaluation.difficultyReason,
     });
@@ -505,7 +615,7 @@ export async function submitInterviewAnswer(params: {
     nextQuestion = serializeQuestion(createdQ);
   } else {
     await interview.save();
-    const generatedReport = await finalizeAndGenerateReport(interview);
+    const generatedReport = await finalizeAndGenerateReport(interview, precomputedReport ?? undefined);
     report = {
       id: String(generatedReport._id),
       overallScore: generatedReport.overallScore,
@@ -566,33 +676,26 @@ export async function skipInterviewQuestion(params: {
 
   const { nextDifficulty, reason } = computeNextDifficulty(question.difficulty, null, true);
 
-  await InterviewAnswer.create({
-    interviewId: interview._id,
-    questionId: question._id,
-    userId: params.userId,
-    answerText: "",
-    isSkipped: true,
-    timeTakenSeconds: params.timeTakenSeconds,
-    evaluation: null,
-  });
-
-  question.status = "skipped";
-  question.answeredAt = new Date();
-  await question.save();
-
-  interview.skippedCount += 1;
-  interview.currentDifficulty = nextDifficulty;
-
   const isFinalQuestion = question.questionNumber >= interview.totalQuestions;
-  let nextQuestion = null;
-  let report = null;
+  let generatedNext: Awaited<ReturnType<typeof generateAdaptiveQuestion>> | null = null;
+  let precomputedReport: ReportComputation | null = null;
 
+  // 1. Do ALL AI calls BEFORE persisting any DB state
   if (!isFinalQuestion) {
     const nextNumber = question.questionNumber + 1;
-    const history = await buildConversationHistory(interview._id as mongoose.Types.ObjectId);
+    const history = await buildConversationHistory(interview._id as mongoose.Types.ObjectId, {
+      questionNumber: question.questionNumber,
+      domain: question.domain,
+      concept: question.concept,
+      difficulty: question.difficulty,
+      questionText: question.questionText,
+      answerText: "",
+      isSkipped: true,
+      overallScore: null,
+    });
     const targetDomain = pickNextDomain(interview.domains, nextNumber);
 
-    const generated = await generateAdaptiveQuestion({
+    generatedNext = await generateAdaptiveQuestion({
       domains: interview.domains,
       targetDomain,
       targetDifficulty: nextDifficulty,
@@ -602,28 +705,77 @@ export async function skipInterviewQuestion(params: {
       history,
       shouldFollowUp: false,
     });
+  } else {
+    precomputedReport = await computeInterviewReportData(interview, {
+      questionId: question._id as mongoose.Types.ObjectId,
+      answerText: "",
+      isSkipped: true,
+      evaluation: null,
+    });
+  }
 
+  // 2. Atomically claim the pending question to prevent double skip/submit races
+  const claimed = await InterviewQuestion.findOneAndUpdate(
+    { _id: question._id, status: "pending" },
+    { $set: { status: "skipped", answeredAt: new Date() } },
+    { new: true }
+  );
+  if (!claimed) {
+    throw ApiError.conflict(
+      "This question has already been answered or skipped.",
+      "QUESTION_ALREADY_HANDLED"
+    );
+  }
+
+  try {
+    await InterviewAnswer.create({
+      interviewId: interview._id,
+      questionId: question._id,
+      userId: params.userId,
+      answerText: "",
+      isSkipped: true,
+      timeTakenSeconds: params.timeTakenSeconds,
+      evaluation: null,
+    });
+  } catch (err) {
+    if (typeof err === "object" && err !== null && (err as { code?: number }).code === 11000) {
+      throw ApiError.conflict(
+        "This question has already been answered or skipped.",
+        "QUESTION_ALREADY_HANDLED"
+      );
+    }
+    throw err;
+  }
+
+  interview.skippedCount += 1;
+  interview.currentDifficulty = nextDifficulty;
+
+  let nextQuestion = null;
+  let report = null;
+
+  if (!isFinalQuestion && generatedNext) {
+    const nextNumber = question.questionNumber + 1;
     const createdQ = await InterviewQuestion.create({
       interviewId: interview._id,
       userId: params.userId,
       questionNumber: nextNumber,
-      domain: generated.domain,
-      concept: generated.concept,
-      difficulty: generated.difficulty,
-      questionText: generated.questionText,
+      domain: generatedNext.domain,
+      concept: generatedNext.concept,
+      difficulty: generatedNext.difficulty,
+      questionText: generatedNext.questionText,
       isFollowUp: false,
-      expectedKeyPoints: generated.expectedKeyPoints,
+      expectedKeyPoints: generatedNext.expectedKeyPoints,
       status: "pending",
       askedAt: new Date(),
     });
 
     interview.currentQuestionNumber = nextNumber;
-    if (!interview.coveredConcepts.includes(generated.concept)) {
-      interview.coveredConcepts.push(generated.concept);
+    if (!interview.coveredConcepts.includes(generatedNext.concept)) {
+      interview.coveredConcepts.push(generatedNext.concept);
     }
     interview.difficultyProgression.push({
       questionNumber: nextNumber,
-      difficulty: generated.difficulty,
+      difficulty: generatedNext.difficulty,
       score: null,
       reason,
     });
@@ -632,7 +784,7 @@ export async function skipInterviewQuestion(params: {
     nextQuestion = serializeQuestion(createdQ);
   } else {
     await interview.save();
-    const generatedReport = await finalizeAndGenerateReport(interview);
+    const generatedReport = await finalizeAndGenerateReport(interview, precomputedReport ?? undefined);
     report = {
       id: String(generatedReport._id),
       overallScore: generatedReport.overallScore,

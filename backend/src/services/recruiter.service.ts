@@ -12,6 +12,7 @@ import {
   ROUND_LABELS,
   SUPPORTED_RECRUITER_ROLES,
   type ExperienceLevel,
+  type IAnswerEvaluation,
   type ICompanyInterviewReport,
   type ICompanyInterviewSession,
   type ICompanyProfile,
@@ -158,13 +159,16 @@ function serializeReport(r: ICompanyInterviewReport) {
   };
 }
 
-async function buildHistory(interviewId: mongoose.Types.ObjectId): Promise<ConversationHistoryEntry[]> {
+async function buildHistory(
+  interviewId: mongoose.Types.ObjectId,
+  pendingEntry?: ConversationHistoryEntry
+): Promise<ConversationHistoryEntry[]> {
   const [questions, answers] = await Promise.all([
     InterviewQuestion.find({ interviewId }).sort({ questionNumber: 1 }),
     InterviewAnswer.find({ interviewId }),
   ]);
   const ansMap = new Map(answers.map((a) => [String(a.questionId), a]));
-  return questions
+  const history = questions
     .filter((q) => q.status !== "pending")
     .map((q) => {
       const a = ansMap.get(String(q._id));
@@ -179,25 +183,59 @@ async function buildHistory(interviewId: mongoose.Types.ObjectId): Promise<Conve
         overallScore: a?.evaluation?.overallScore ?? null,
       };
     });
+  if (pendingEntry) history.push(pendingEntry);
+  return history;
 }
 
-async function finalizeCompanyReport(
+interface PendingCompanyAnswer {
+  questionId: mongoose.Types.ObjectId;
+  answerText: string;
+  isSkipped: boolean;
+  evaluation: IAnswerEvaluation | null;
+}
+
+interface CompanyReportComputation {
+  overallScore: number;
+  attemptedCount: number;
+  skippedCount: number;
+  durationUsedSeconds: number;
+  dimensionAverages: IDimensionAverages;
+  roundPerformance: IRoundPerformance[];
+  narrative: Awaited<ReturnType<typeof generateCompanyReportNarrative>>;
+  now: Date;
+}
+
+async function computeCompanyReportData(
   session: ICompanyInterviewSession,
-  company: ICompanyProfile
-): Promise<ICompanyInterviewReport> {
-  const existing = await CompanyInterviewReport.findOne({ sessionId: session._id });
-  if (existing) return existing;
-
-  const interview = await Interview.findById(session.interviewId);
-  if (!interview) throw ApiError.notFound("Shared interview record missing.");
-
-  const [questions, answers] = await Promise.all([
-    InterviewQuestion.find({ interviewId: interview._id }).sort({ questionNumber: 1 }),
-    InterviewAnswer.find({ interviewId: interview._id }),
+  company: ICompanyProfile,
+  pending?: PendingCompanyAnswer
+): Promise<CompanyReportComputation> {
+  const [questions, existingAnswers] = await Promise.all([
+    InterviewQuestion.find({ interviewId: session.interviewId }).sort({ questionNumber: 1 }),
+    InterviewAnswer.find({ interviewId: session.interviewId }),
   ]);
-  const ansMap = new Map(answers.map((a) => [String(a.questionId), a]));
-  const evaluated = answers.filter((a) => !a.isSkipped && a.evaluation);
 
+  const ansMap = new Map<
+    string,
+    { answerText: string; isSkipped: boolean; evaluation: IAnswerEvaluation | null }
+  >(
+    existingAnswers.map((a) => [
+      String(a.questionId),
+      { answerText: a.answerText, isSkipped: a.isSkipped, evaluation: a.evaluation },
+    ])
+  );
+  if (pending) {
+    ansMap.set(String(pending.questionId), {
+      answerText: pending.answerText,
+      isSkipped: pending.isSkipped,
+      evaluation: pending.evaluation,
+    });
+  }
+
+  const allEntries = Array.from(ansMap.values());
+  const evaluated = allEntries.filter((a) => !a.isSkipped && a.evaluation);
+
+  // Dimension averages cover answered questions only
   const dimensionAverages: IDimensionAverages = {
     technicalAccuracy: avg(evaluated.map((a) => a.evaluation!.technicalAccuracy)),
     conceptualUnderstanding: avg(evaluated.map((a) => a.evaluation!.conceptualUnderstanding)),
@@ -206,19 +244,26 @@ async function finalizeCompanyReport(
     communicationClarity: avg(evaluated.map((a) => a.evaluation!.communicationClarity)),
   };
 
-  const overallScore = avg(evaluated.map((a) => a.evaluation!.overallScore));
+  // Skipped AND unanswered questions count as 0 in overallScore
+  const totalSlots = Math.max(session.totalQuestions, questions.length);
+  const overallScore =
+    totalSlots > 0
+      ? Math.round(
+          evaluated.reduce((sum, a) => sum + a.evaluation!.overallScore, 0) / totalSlots
+        )
+      : 0;
   const attemptedCount = evaluated.length;
-  const skippedCount = answers.filter((a) => a.isSkipped).length;
+  const skippedCount = allEntries.filter((a) => a.isSkipped).length;
   const now = new Date();
   const durationUsedSeconds = Math.max(
     1,
     Math.floor((now.getTime() - session.startedAt.getTime()) / 1000)
   );
 
-  // Round-wise aggregation
+  // Round-wise aggregation (skipped/unanswered count as 0 for round avg too)
   const roundPerformance: IRoundPerformance[] = session.rounds.map((r) => {
     const rQs = questions.filter((q) => q.roundType === r.roundType);
-    const rScores: number[] = [];
+    let rScoreSum = 0;
     let rAttempted = 0;
     let rSkipped = 0;
 
@@ -226,16 +271,17 @@ async function finalizeCompanyReport(
       const a = ansMap.get(String(q._id));
       if (a && !a.isSkipped && a.evaluation) {
         rAttempted += 1;
-        rScores.push(a.evaluation.overallScore);
+        rScoreSum += a.evaluation.overallScore;
       } else if (a?.isSkipped || q.status === "skipped") {
         rSkipped += 1;
       }
     }
 
+    const rTotal = Math.max(r.questionCount, rQs.length);
     return {
       roundType: r.roundType,
       label: r.label,
-      averageScore: avg(rScores),
+      averageScore: rTotal > 0 ? Math.round(rScoreSum / rTotal) : 0,
       questionsCount: rQs.length,
       attemptedCount: rAttempted,
       skippedCount: rSkipped,
@@ -249,8 +295,8 @@ async function finalizeCompanyReport(
   const qaTranscript = questions
     .map((q) => {
       const a = ansMap.get(String(q._id));
-      if (!a) return `Q${q.questionNumber} [${q.domain}]: Unanswered`;
-      if (a.isSkipped) return `Q${q.questionNumber} [${q.domain}]: SKIPPED`;
+      if (!a) return `Q${q.questionNumber} [${q.domain}]: Unanswered (counts as 0)`;
+      if (a.isSkipped) return `Q${q.questionNumber} [${q.domain}]: SKIPPED (counts as 0)`;
       return `Q${q.questionNumber} [${q.domain} | ${q.difficulty}]: ${q.questionText}\nAnswer (${a.evaluation?.overallScore ?? 0}/100): ${a.answerText.slice(0, 450)}`;
     })
     .join("\n\n");
@@ -264,7 +310,7 @@ async function finalizeCompanyReport(
           overallScore,
           attemptedCount,
           skippedCount,
-          totalQuestions: session.totalQuestions,
+          totalQuestions: totalSlots,
           roundSummary,
           dimensionAverages: { ...dimensionAverages },
           qaTranscript,
@@ -283,15 +329,40 @@ async function finalizeCompanyReport(
           suggestedTopics: company.styleGuide.emphasisAreas,
         };
 
+  return {
+    overallScore,
+    attemptedCount,
+    skippedCount,
+    durationUsedSeconds,
+    dimensionAverages,
+    roundPerformance,
+    narrative,
+    now,
+  };
+}
+
+async function finalizeCompanyReport(
+  session: ICompanyInterviewSession,
+  company: ICompanyProfile,
+  precomputed?: CompanyReportComputation
+): Promise<ICompanyInterviewReport> {
+  const existing = await CompanyInterviewReport.findOne({ sessionId: session._id });
+  if (existing) return existing;
+
+  const interview = await Interview.findById(session.interviewId);
+  if (!interview) throw ApiError.notFound("Shared interview record missing.");
+
+  const data = precomputed ?? (await computeCompanyReportData(session, company));
+
   interview.status = "completed";
-  interview.completedAt = now;
-  interview.attemptedCount = attemptedCount;
-  interview.skippedCount = skippedCount;
+  interview.completedAt = data.now;
+  interview.attemptedCount = data.attemptedCount;
+  interview.skippedCount = data.skippedCount;
   await interview.save();
 
   session.status = "completed";
-  session.completedAt = now;
-  session.overallScore = overallScore;
+  session.completedAt = data.now;
+  session.overallScore = data.overallScore;
   for (const r of session.rounds) {
     if (r.attemptedCount + r.skippedCount >= r.questionCount) {
       r.status = "completed";
@@ -307,25 +378,25 @@ async function finalizeCompanyReport(
     companyName: company.name,
     targetRole: session.targetRole,
     experienceLevel: session.experienceLevel,
-    overallScore,
+    overallScore: data.overallScore,
     passingThreshold: company.performanceStandards.passingThreshold,
     strongThreshold: company.performanceStandards.strongThreshold,
     totalQuestions: session.totalQuestions,
-    attemptedCount,
-    skippedCount,
-    durationUsedSeconds,
-    roundPerformance,
-    dimensionAverages,
+    attemptedCount: data.attemptedCount,
+    skippedCount: data.skippedCount,
+    durationUsedSeconds: data.durationUsedSeconds,
+    roundPerformance: data.roundPerformance,
+    dimensionAverages: data.dimensionAverages,
     difficultyProgression: interview.difficultyProgression,
-    technicalStrengths: narrative.technicalStrengths,
-    weaknesses: narrative.weaknesses,
-    expectedPerformanceStandards: narrative.expectedPerformanceStandards,
-    recommendations: narrative.recommendations,
-    suggestedTopics: narrative.suggestedTopics,
-    executiveSummary: narrative.executiveSummary,
-    communicationEvaluation: narrative.communicationEvaluation,
+    technicalStrengths: data.narrative.technicalStrengths,
+    weaknesses: data.narrative.weaknesses,
+    expectedPerformanceStandards: data.narrative.expectedPerformanceStandards,
+    recommendations: data.narrative.recommendations,
+    suggestedTopics: data.narrative.suggestedTopics,
+    executiveSummary: data.narrative.executiveSummary,
+    communicationEvaluation: data.narrative.communicationEvaluation,
     simulationDisclaimer: SIMULATION_DISCLAIMER,
-    generatedAt: now,
+    generatedAt: data.now,
   });
 }
 
@@ -565,6 +636,7 @@ export async function submitCompanyAnswer(params: {
 
   const roundInfo = resolveRoundForQuestion(session.rounds, question.questionNumber);
 
+  // 1. Do ALL AI calls (evaluation + next question OR report narrative) BEFORE persisting anything
   const evaluation = await evaluateCompanyAnswer({
     company,
     targetRole: session.targetRole,
@@ -576,19 +648,76 @@ export async function submitCompanyAnswer(params: {
     answerText: params.answerText,
   });
 
-  const answer = await InterviewAnswer.create({
-    interviewId: interview._id,
-    questionId: question._id,
-    userId: params.userId,
-    answerText: params.answerText,
-    isSkipped: false,
-    timeTakenSeconds: params.timeTakenSeconds,
-    evaluation,
-  });
+  const isFinal = question.questionNumber >= session.totalQuestions;
+  let generatedNext: Awaited<ReturnType<typeof generateCompanyQuestion>> | null = null;
+  let nextRoundInfo: { roundIndex: number; roundType: InterviewRoundType } | null = null;
+  let precomputedReport: CompanyReportComputation | null = null;
 
-  question.status = "answered";
-  question.answeredAt = new Date();
-  await question.save();
+  if (!isFinal) {
+    const nextNumber = question.questionNumber + 1;
+    nextRoundInfo = resolveRoundForQuestion(session.rounds, nextNumber);
+    const sameRound = nextRoundInfo.roundIndex === roundInfo.roundIndex;
+    const shouldFollowUp =
+      sameRound && evaluation.overallScore >= 40 && evaluation.overallScore < 85 && !question.isFollowUp;
+
+    const history = await buildHistory(interview._id as mongoose.Types.ObjectId, {
+      questionNumber: question.questionNumber,
+      domain: question.domain,
+      concept: question.concept,
+      difficulty: question.difficulty,
+      questionText: question.questionText,
+      answerText: params.answerText,
+      isSkipped: false,
+      overallScore: evaluation.overallScore,
+    });
+    generatedNext = await generateCompanyQuestion({
+      company,
+      targetRole: session.targetRole,
+      experienceLevel: session.experienceLevel,
+      roundType: nextRoundInfo.roundType,
+      targetDifficulty: evaluation.recommendedNextDifficulty,
+      questionNumber: nextNumber,
+      totalQuestions: session.totalQuestions,
+      coveredConcepts: interview.coveredConcepts,
+      history,
+      shouldFollowUp,
+    });
+  } else {
+    precomputedReport = await computeCompanyReportData(session, company, {
+      questionId: question._id as mongoose.Types.ObjectId,
+      answerText: params.answerText,
+      isSkipped: false,
+      evaluation,
+    });
+  }
+
+  // 2. Atomically claim pending question to guard against double submits
+  const claimed = await InterviewQuestion.findOneAndUpdate(
+    { _id: question._id, status: "pending" },
+    { $set: { status: "answered", answeredAt: new Date() } },
+    { new: true }
+  );
+  if (!claimed) {
+    throw ApiError.conflict("This question has already been answered or skipped.");
+  }
+
+  let answer: IInterviewAnswer;
+  try {
+    answer = await InterviewAnswer.create({
+      interviewId: interview._id,
+      questionId: question._id,
+      userId: params.userId,
+      answerText: params.answerText,
+      isSkipped: false,
+      timeTakenSeconds: params.timeTakenSeconds,
+      evaluation,
+    });
+  } catch (err) {
+    if (typeof err === "object" && err !== null && (err as { code?: number }).code === 11000) {
+      throw ApiError.conflict("This question has already been answered or skipped.");
+    }
+    throw err;
+  }
 
   // Update shared Interview progression
   const step = interview.difficultyProgression.find(
@@ -608,53 +737,33 @@ export async function submitCompanyAnswer(params: {
   }
   session.currentDifficulty = evaluation.recommendedNextDifficulty;
 
-  const isFinal = question.questionNumber >= session.totalQuestions;
   let nextQuestion = null;
   let report = null;
 
-  if (!isFinal) {
+  if (!isFinal && generatedNext && nextRoundInfo) {
     const nextNumber = question.questionNumber + 1;
-    const nextRoundInfo = resolveRoundForQuestion(session.rounds, nextNumber);
-    const sameRound = nextRoundInfo.roundIndex === roundInfo.roundIndex;
-    const shouldFollowUp =
-      sameRound && evaluation.overallScore >= 40 && evaluation.overallScore < 85 && !question.isFollowUp;
-
-    const history = await buildHistory(interview._id as mongoose.Types.ObjectId);
-    const generated = await generateCompanyQuestion({
-      company,
-      targetRole: session.targetRole,
-      experienceLevel: session.experienceLevel,
-      roundType: nextRoundInfo.roundType,
-      targetDifficulty: evaluation.recommendedNextDifficulty,
-      questionNumber: nextNumber,
-      totalQuestions: session.totalQuestions,
-      coveredConcepts: interview.coveredConcepts,
-      history,
-      shouldFollowUp,
-    });
-
     const createdQ = await InterviewQuestion.create({
       interviewId: interview._id,
       userId: params.userId,
       questionNumber: nextNumber,
-      domain: generated.domain,
+      domain: generatedNext.domain,
       roundType: nextRoundInfo.roundType,
-      concept: generated.concept,
-      difficulty: generated.difficulty,
-      questionText: generated.questionText,
-      isFollowUp: generated.isFollowUp,
-      expectedKeyPoints: generated.expectedKeyPoints,
+      concept: generatedNext.concept,
+      difficulty: generatedNext.difficulty,
+      questionText: generatedNext.questionText,
+      isFollowUp: generatedNext.isFollowUp,
+      expectedKeyPoints: generatedNext.expectedKeyPoints,
       status: "pending",
       askedAt: new Date(),
     });
 
     interview.currentQuestionNumber = nextNumber;
-    if (!interview.coveredConcepts.includes(generated.concept)) {
-      interview.coveredConcepts.push(generated.concept);
+    if (!interview.coveredConcepts.includes(generatedNext.concept)) {
+      interview.coveredConcepts.push(generatedNext.concept);
     }
     interview.difficultyProgression.push({
       questionNumber: nextNumber,
-      difficulty: generated.difficulty,
+      difficulty: generatedNext.difficulty,
       score: null,
       reason: evaluation.difficultyReason,
     });
@@ -670,7 +779,11 @@ export async function submitCompanyAnswer(params: {
   } else {
     await interview.save();
     await session.save();
-    const generatedReport = await finalizeCompanyReport(session, company);
+    const generatedReport = await finalizeCompanyReport(
+      session,
+      company,
+      precomputedReport ?? undefined
+    );
     report = serializeReport(generatedReport);
   }
 
@@ -716,19 +829,73 @@ export async function skipCompanyQuestion(params: {
   const roundInfo = resolveRoundForQuestion(session.rounds, question.questionNumber);
   const { nextDifficulty, reason } = computeNextDifficulty(question.difficulty, null, true);
 
-  await InterviewAnswer.create({
-    interviewId: interview._id,
-    questionId: question._id,
-    userId: params.userId,
-    answerText: "",
-    isSkipped: true,
-    timeTakenSeconds: params.timeTakenSeconds,
-    evaluation: null,
-  });
+  const isFinal = question.questionNumber >= session.totalQuestions;
+  let generatedNext: Awaited<ReturnType<typeof generateCompanyQuestion>> | null = null;
+  let nextRoundInfo: { roundIndex: number; roundType: InterviewRoundType } | null = null;
+  let precomputedReport: CompanyReportComputation | null = null;
 
-  question.status = "skipped";
-  question.answeredAt = new Date();
-  await question.save();
+  // 1. Do ALL AI calls BEFORE persisting anything
+  if (!isFinal) {
+    const nextNumber = question.questionNumber + 1;
+    nextRoundInfo = resolveRoundForQuestion(session.rounds, nextNumber);
+    const history = await buildHistory(interview._id as mongoose.Types.ObjectId, {
+      questionNumber: question.questionNumber,
+      domain: question.domain,
+      concept: question.concept,
+      difficulty: question.difficulty,
+      questionText: question.questionText,
+      answerText: "",
+      isSkipped: true,
+      overallScore: null,
+    });
+
+    generatedNext = await generateCompanyQuestion({
+      company,
+      targetRole: session.targetRole,
+      experienceLevel: session.experienceLevel,
+      roundType: nextRoundInfo.roundType,
+      targetDifficulty: nextDifficulty,
+      questionNumber: nextNumber,
+      totalQuestions: session.totalQuestions,
+      coveredConcepts: interview.coveredConcepts,
+      history,
+      shouldFollowUp: false,
+    });
+  } else {
+    precomputedReport = await computeCompanyReportData(session, company, {
+      questionId: question._id as mongoose.Types.ObjectId,
+      answerText: "",
+      isSkipped: true,
+      evaluation: null,
+    });
+  }
+
+  // 2. Atomically claim pending question to guard against double skip/submit races
+  const claimed = await InterviewQuestion.findOneAndUpdate(
+    { _id: question._id, status: "pending" },
+    { $set: { status: "skipped", answeredAt: new Date() } },
+    { new: true }
+  );
+  if (!claimed) {
+    throw ApiError.conflict("Question has already been handled.");
+  }
+
+  try {
+    await InterviewAnswer.create({
+      interviewId: interview._id,
+      questionId: question._id,
+      userId: params.userId,
+      answerText: "",
+      isSkipped: true,
+      timeTakenSeconds: params.timeTakenSeconds,
+      evaluation: null,
+    });
+  } catch (err) {
+    if (typeof err === "object" && err !== null && (err as { code?: number }).code === 11000) {
+      throw ApiError.conflict("Question has already been handled.");
+    }
+    throw err;
+  }
 
   interview.skippedCount += 1;
   interview.currentDifficulty = nextDifficulty;
@@ -742,50 +909,33 @@ export async function skipCompanyQuestion(params: {
   }
   session.currentDifficulty = nextDifficulty;
 
-  const isFinal = question.questionNumber >= session.totalQuestions;
   let nextQuestion = null;
   let report = null;
 
-  if (!isFinal) {
+  if (!isFinal && generatedNext && nextRoundInfo) {
     const nextNumber = question.questionNumber + 1;
-    const nextRoundInfo = resolveRoundForQuestion(session.rounds, nextNumber);
-    const history = await buildHistory(interview._id as mongoose.Types.ObjectId);
-
-    const generated = await generateCompanyQuestion({
-      company,
-      targetRole: session.targetRole,
-      experienceLevel: session.experienceLevel,
-      roundType: nextRoundInfo.roundType,
-      targetDifficulty: nextDifficulty,
-      questionNumber: nextNumber,
-      totalQuestions: session.totalQuestions,
-      coveredConcepts: interview.coveredConcepts,
-      history,
-      shouldFollowUp: false,
-    });
-
     const createdQ = await InterviewQuestion.create({
       interviewId: interview._id,
       userId: params.userId,
       questionNumber: nextNumber,
-      domain: generated.domain,
+      domain: generatedNext.domain,
       roundType: nextRoundInfo.roundType,
-      concept: generated.concept,
-      difficulty: generated.difficulty,
-      questionText: generated.questionText,
+      concept: generatedNext.concept,
+      difficulty: generatedNext.difficulty,
+      questionText: generatedNext.questionText,
       isFollowUp: false,
-      expectedKeyPoints: generated.expectedKeyPoints,
+      expectedKeyPoints: generatedNext.expectedKeyPoints,
       status: "pending",
       askedAt: new Date(),
     });
 
     interview.currentQuestionNumber = nextNumber;
-    if (!interview.coveredConcepts.includes(generated.concept)) {
-      interview.coveredConcepts.push(generated.concept);
+    if (!interview.coveredConcepts.includes(generatedNext.concept)) {
+      interview.coveredConcepts.push(generatedNext.concept);
     }
     interview.difficultyProgression.push({
       questionNumber: nextNumber,
-      difficulty: generated.difficulty,
+      difficulty: generatedNext.difficulty,
       score: null,
       reason,
     });
@@ -801,7 +951,11 @@ export async function skipCompanyQuestion(params: {
   } else {
     await interview.save();
     await session.save();
-    const generatedReport = await finalizeCompanyReport(session, company);
+    const generatedReport = await finalizeCompanyReport(
+      session,
+      company,
+      precomputedReport ?? undefined
+    );
     report = serializeReport(generatedReport);
   }
 

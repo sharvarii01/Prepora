@@ -44,10 +44,10 @@ export const submitSkillAssessment = asyncHandler(async (req: Request, res: Resp
     ratings: Array<{ category: SkillCategory; score: number }>;
   };
 
-  await readinessService.computeSkillAssessment(String(req.auth.user._id), ratings);
   const result = await readinessService.recalculatePlacementReadiness(
     String(req.auth.user._id),
-    "skill_assessment"
+    "skill_assessment",
+    ratings
   );
 
   sendResponse(res, 200, "Skill assessment updated and readiness recalculated.", result);

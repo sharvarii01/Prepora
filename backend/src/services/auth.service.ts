@@ -310,24 +310,69 @@ export async function loginUser(
     );
   }
 
-  // Clear expired lockout cleanly
-  if (user.lockUntil && user.lockUntil.getTime() <= now) {
-    user.lockUntil = null;
-    user.failedLoginAttempts = 0;
-  }
+  // Atomically clear expired lockout if present
+  await User.updateOne(
+    { _id: user._id, lockUntil: { $lte: new Date(now) } },
+    { $set: { lockUntil: null, failedLoginAttempts: 0 } }
+  );
 
-  const passwordValid = await verifyPassword(input.password, user.passwordHash);
-  if (!passwordValid) {
-    user.failedLoginAttempts += 1;
+  // Atomically reserve one failed-attempt slot BEFORE running bcrypt,
+  // guaranteeing at most AUTH_MAX_FAILED_ATTEMPTS password checks per window even in parallel.
+  const reserved = await User.findOneAndUpdate(
+    {
+      _id: user._id,
+      isActive: true,
+      $and: [
+        { $or: [{ lockUntil: null }, { lockUntil: { $lte: new Date(now) } }] },
+        { failedLoginAttempts: { $lt: env.AUTH_MAX_FAILED_ATTEMPTS } },
+      ],
+    },
+    { $inc: { failedLoginAttempts: 1 } },
+    { new: true }
+  ).select("+passwordHash");
 
-    const triggeredLockout = user.failedLoginAttempts >= env.AUTH_MAX_FAILED_ATTEMPTS;
-    if (triggeredLockout) {
-      user.lockUntil = new Date(now + env.AUTH_LOCKOUT_MINUTES * 60_000);
-    }
-    await user.save();
-
+  if (!reserved) {
+    const latest = await User.findById(user._id).select("lockUntil").lean();
+    const lockUntil = latest?.lockUntil ?? new Date(now + env.AUTH_LOCKOUT_MINUTES * 60_000);
+    const remainingMinutes = Math.max(1, Math.ceil((lockUntil.getTime() - now) / 60_000));
     await recordLoginActivity({
       userId: user._id as mongoose.Types.ObjectId,
+      emailAttempted: input.email,
+      status: "locked",
+      failureReason: "account_temporarily_locked",
+      device,
+    });
+    throw new ApiError(
+      423,
+      `Account is temporarily locked due to repeated failed login attempts. Try again in ${remainingMinutes} minute${remainingMinutes === 1 ? "" : "s"}.`,
+      { code: "ACCOUNT_LOCKED", details: { lockUntil: lockUntil.toISOString() } }
+    );
+  }
+
+  const passwordValid = await verifyPassword(input.password, reserved.passwordHash);
+  if (!passwordValid) {
+    const triggeredLockout = reserved.failedLoginAttempts >= env.AUTH_MAX_FAILED_ATTEMPTS;
+    let lockUntilToReturn: Date | null = null;
+    let justLocked = false;
+
+    if (triggeredLockout) {
+      const candidateLock = new Date(now + env.AUTH_LOCKOUT_MINUTES * 60_000);
+      const lockedDoc = await User.findOneAndUpdate(
+        { _id: reserved._id, lockUntil: null },
+        { $set: { lockUntil: candidateLock } },
+        { new: true }
+      ).select("lockUntil");
+      if (lockedDoc) {
+        justLocked = true;
+        lockUntilToReturn = lockedDoc.lockUntil;
+      } else {
+        const existing = await User.findById(reserved._id).select("lockUntil").lean();
+        lockUntilToReturn = existing?.lockUntil ?? candidateLock;
+      }
+    }
+
+    await recordLoginActivity({
+      userId: reserved._id as mongoose.Types.ObjectId,
       emailAttempted: input.email,
       status: triggeredLockout ? "locked" : "failed",
       failureReason: triggeredLockout ? "lockout_threshold_reached" : "invalid_password",
@@ -335,36 +380,42 @@ export async function loginUser(
     });
 
     if (triggeredLockout) {
-      await createSecurityAlert({
-        userId: user._id as mongoose.Types.ObjectId,
-        email: user.email,
-        fullName: user.fullName,
-        type: "multiple_failed_logins",
-        severity: "critical",
-        title: "Account temporarily locked after failed logins",
-        message: `Your PREPORA account was temporarily locked for ${env.AUTH_LOCKOUT_MINUTES} minutes after ${env.AUTH_MAX_FAILED_ATTEMPTS} consecutive failed sign-in attempts.`,
-        metadata: { ipAddress: device.ipAddress, deviceName: device.deviceName },
-        sendEmailNotification: true,
-        emailDetails: [
-          { label: "Device", value: device.deviceName },
-          { label: "IP Address", value: device.ipAddress },
-          { label: "Lockout", value: `${env.AUTH_LOCKOUT_MINUTES} minutes` },
-        ],
-      });
+      if (justLocked) {
+        await createSecurityAlert({
+          userId: reserved._id as mongoose.Types.ObjectId,
+          email: reserved.email,
+          fullName: reserved.fullName,
+          type: "multiple_failed_logins",
+          severity: "critical",
+          title: "Account temporarily locked after failed logins",
+          message: `Your PREPORA account was temporarily locked for ${env.AUTH_LOCKOUT_MINUTES} minutes after ${env.AUTH_MAX_FAILED_ATTEMPTS} consecutive failed sign-in attempts.`,
+          metadata: { ipAddress: device.ipAddress, deviceName: device.deviceName },
+          sendEmailNotification: true,
+          emailDetails: [
+            { label: "Device", value: device.deviceName },
+            { label: "IP Address", value: device.ipAddress },
+            { label: "Lockout", value: `${env.AUTH_LOCKOUT_MINUTES} minutes` },
+          ],
+        });
+      }
 
       throw new ApiError(
         423,
         `Too many failed attempts. Your account has been temporarily locked for ${env.AUTH_LOCKOUT_MINUTES} minutes.`,
-        { code: "ACCOUNT_LOCKED", details: { lockUntil: user.lockUntil?.toISOString() } }
+        { code: "ACCOUNT_LOCKED", details: { lockUntil: lockUntilToReturn?.toISOString() } }
       );
     }
 
     throw ApiError.unauthorized("Invalid email or password.", "INVALID_CREDENTIALS");
   }
 
-  if (!user.isEmailVerified) {
+  if (!reserved.isEmailVerified) {
+    await User.updateOne(
+      { _id: reserved._id },
+      { $set: { failedLoginAttempts: 0, lockUntil: null } }
+    );
     await recordLoginActivity({
-      userId: user._id as mongoose.Types.ObjectId,
+      userId: reserved._id as mongoose.Types.ObjectId,
       emailAttempted: input.email,
       status: "unverified",
       failureReason: "email_not_verified",
