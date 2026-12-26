@@ -765,17 +765,24 @@ export async function skipInterviewQuestion(params: {
       overallScore: null,
     });
     const targetDomain = pickNextDomain(interview.domains, nextNumber);
+    const priorQuestions = await InterviewQuestion.find({ interviewId: interview._id })
+      .select("questionText concept")
+      .lean();
 
-    generatedNext = await generateAdaptiveQuestion({
-      domains: interview.domains,
-      targetDomain,
-      targetDifficulty: nextDifficulty,
-      questionNumber: nextNumber,
-      totalQuestions: interview.totalQuestions,
-      coveredConcepts: interview.coveredConcepts,
-      history,
-      shouldFollowUp: false,
-    });
+    generatedNext = await generateUniqueAdaptiveQuestion(
+      {
+        domains: interview.domains,
+        targetDomain,
+        targetDifficulty: nextDifficulty,
+        questionNumber: nextNumber,
+        totalQuestions: interview.totalQuestions,
+        coveredConcepts: interview.coveredConcepts,
+        history,
+        shouldFollowUp: false,
+        userId: params.userId,
+      },
+      priorQuestions.map((q) => ({ questionText: q.questionText, concept: q.concept }))
+    );
   } else {
     precomputedReport = await computeInterviewReportData(interview, {
       questionId: question._id as mongoose.Types.ObjectId,

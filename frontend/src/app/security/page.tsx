@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { History, KeyRound, MailCheck, MonitorSmartphone, ShieldCheck } from "lucide-react";
+import { AlertTriangle, History, KeyRound, MailCheck, MonitorSmartphone, ShieldCheck } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ChangePasswordPanel } from "@/components/auth/change-password-panel";
 import { LoginHistoryPanel } from "@/components/auth/login-history-panel";
 import { ProtectedRoute } from "@/components/auth/protected-route";
@@ -47,6 +48,17 @@ function SecurityContent() {
           </div>
         }
       />
+
+      {user?.isPasswordExpired ? (
+        <Alert variant="warning">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertTitle>Password update required</AlertTitle>
+          <AlertDescription>
+            Your password has expired according to the platform password policy. Update your
+            password below to restore access to protected PREPORA features.
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {user ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

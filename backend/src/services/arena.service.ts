@@ -783,11 +783,31 @@ export async function getUserAchievements(userId: string) {
 
 export async function getUserArenaStats(userId: string) {
   const streak = await getOrCreateStreak(userId);
-  const [categoryEntries, rankingHistory, globalRank] = await Promise.all([
+  const [categoryEntries, rankingHistory, globalRank, submissions] = await Promise.all([
     LeaderboardEntry.find({ userId, scope: "category", periodKey: "all" }).lean(),
     RankingHistory.find({ userId, scope: "global" }).sort({ recordedAt: -1 }).limit(20).lean(),
     computeUserRank(userId, "global", "all"),
+    ChallengeSubmission.find({ userId })
+      .sort({ submittedAt: -1 })
+      .limit(30)
+      .populate<{
+        challengeId: Pick<
+          IChallenge,
+          "_id" | "title" | "category" | "cadence" | "difficulty"
+        > | null;
+      }>("challengeId", "title category cadence difficulty")
+      .lean(),
   ]);
+
+  const evalDocs =
+    submissions.length > 0
+      ? await ChallengeEvaluation.find({
+          submissionId: { $in: submissions.map((s) => s._id) },
+        })
+          .select("submissionId overallScore xpAwarded")
+          .lean()
+      : [];
+  const evalBySubId = new Map(evalDocs.map((e) => [String(e.submissionId), e]));
 
   return {
     summary: {
@@ -816,5 +836,23 @@ export async function getUserArenaStats(userId: string) {
       challengesCompleted: r.challengesCompleted,
       recordedAt: r.recordedAt.toISOString(),
     })),
+    challengeHistory: submissions
+      .filter((s) => s.challengeId)
+      .map((s) => {
+        const ev = evalBySubId.get(String(s._id));
+        const ch = s.challengeId!;
+        return {
+          submissionId: String(s._id),
+          challengeId: String(ch._id),
+          title: ch.title,
+          category: ch.category,
+          categoryLabel: CHALLENGE_CATEGORY_LABELS[ch.category] ?? ch.category,
+          cadence: ch.cadence,
+          difficulty: ch.difficulty,
+          overallScore: ev?.overallScore ?? null,
+          xpAwarded: ev?.xpAwarded ?? 0,
+          submittedAt: s.submittedAt.toISOString(),
+        };
+      }),
   };
 }

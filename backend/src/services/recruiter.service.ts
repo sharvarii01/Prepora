@@ -921,18 +921,26 @@ export async function skipCompanyQuestion(params: {
       overallScore: null,
     });
 
-    generatedNext = await generateCompanyQuestion({
-      company,
-      targetRole: session.targetRole,
-      experienceLevel: session.experienceLevel,
-      roundType: nextRoundInfo.roundType,
-      targetDifficulty: nextDifficulty,
-      questionNumber: nextNumber,
-      totalQuestions: session.totalQuestions,
-      coveredConcepts: interview.coveredConcepts,
-      history,
-      shouldFollowUp: false,
-    });
+    const priorQuestions = await InterviewQuestion.find({ interviewId: interview._id })
+      .select("questionText concept")
+      .lean();
+
+    generatedNext = await generateUniqueCompanyQuestion(
+      {
+        company,
+        targetRole: session.targetRole,
+        experienceLevel: session.experienceLevel,
+        roundType: nextRoundInfo.roundType,
+        targetDifficulty: nextDifficulty,
+        questionNumber: nextNumber,
+        totalQuestions: session.totalQuestions,
+        coveredConcepts: interview.coveredConcepts,
+        history,
+        shouldFollowUp: false,
+        userId: params.userId,
+      },
+      priorQuestions.map((q) => ({ questionText: q.questionText, concept: q.concept }))
+    );
   } else {
     precomputedReport = await computeCompanyReportData(session, company, {
       questionId: question._id as mongoose.Types.ObjectId,

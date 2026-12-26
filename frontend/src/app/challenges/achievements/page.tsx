@@ -49,6 +49,14 @@ import {
 } from "@/components/ui/chart";
 import { Progress } from "@/components/ui/progress";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
   Tooltip as UiTooltip,
   TooltipContent,
   TooltipProvider,
@@ -402,6 +410,74 @@ function AchievementsContent() {
                 )}
               </DashboardCard>
             </div>
+
+            {/* Completed Challenge History (Task 4E) */}
+            <DashboardCard
+              title="Completed Challenge History"
+              description="Your recent evaluated Peer Challenge Arena submissions with scores and earned XP."
+              contentClassName="p-0"
+            >
+              {(statsData.challengeHistory ?? []).length === 0 ? (
+                <div className="p-6">
+                  <EmptyState
+                    icon={<Trophy className="h-5 w-5" />}
+                    title="No completed challenges yet"
+                    description="Complete daily or weekly challenges in the Arena to build your performance history."
+                    action={
+                      <Button asChild size="sm">
+                        <Link href="/challenges">Browse Challenges</Link>
+                      </Button>
+                    }
+                  />
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Challenge</TableHead>
+                      <TableHead className="hidden sm:table-cell">Category</TableHead>
+                      <TableHead className="hidden md:table-cell">Difficulty</TableHead>
+                      <TableHead className="text-right">Score</TableHead>
+                      <TableHead className="text-right">XP</TableHead>
+                      <TableHead className="hidden lg:table-cell text-right">Submitted</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(statsData.challengeHistory ?? []).map((item) => (
+                      <TableRow key={item.submissionId}>
+                        <TableCell>
+                          <Link
+                            href={`/challenges/${item.challengeId}`}
+                            className="font-medium text-foreground hover:text-primary hover:underline"
+                          >
+                            {item.title}
+                          </Link>
+                        </TableCell>
+                        <TableCell className="hidden sm:table-cell">
+                          <Badge variant="secondary" className="text-[11px]">
+                            {item.categoryLabel}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="hidden md:table-cell">
+                          <Badge variant="outline" className="capitalize text-[11px]">
+                            {item.difficulty}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-sm">
+                          {item.overallScore !== null ? `${item.overallScore}/100` : "—"}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-semibold text-primary">
+                          +{item.xpAwarded}
+                        </TableCell>
+                        <TableCell className="hidden lg:table-cell text-right font-mono text-xs text-muted-foreground">
+                          {formatTimestamp(item.submittedAt)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </DashboardCard>
           </>
         ) : null}
       </PageContainer>

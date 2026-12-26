@@ -118,6 +118,19 @@ export interface AchievementItem {
   unlockedAt: string | null;
 }
 
+export interface ChallengeHistoryEntry {
+  submissionId: string;
+  challengeId: string;
+  title: string;
+  category: ChallengeCategory;
+  categoryLabel: string;
+  cadence: ChallengeCadence;
+  difficulty: InterviewDifficulty;
+  overallScore: number | null;
+  xpAwarded: number;
+  submittedAt: string;
+}
+
 export interface UserArenaStatsPayload {
   summary: ArenaStatsSummary;
   categoryBreakdown: Array<{
@@ -134,6 +147,7 @@ export interface UserArenaStatsPayload {
     challengesCompleted: number;
     recordedAt: string;
   }>;
+  challengeHistory?: ChallengeHistoryEntry[];
 }
 
 /**
