@@ -64,6 +64,12 @@ export const assignMentorSchema = z
   })
   .strict();
 
+export const mentorFeedbackSchema = z
+  .object({
+    notes: z.string().trim().min(1, "Feedback message cannot be empty.").max(300),
+  })
+  .strict();
+
 export const auditLogsQuerySchema = paginationQuerySchema.extend({
   outcome: z.enum(["all", "success", "denied", "failure"]).optional(),
   action: z.string().trim().max(80).optional(),

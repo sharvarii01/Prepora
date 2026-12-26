@@ -4,6 +4,7 @@ import type {
   AuditLogRecord,
   AuthUser,
   MentorAssignmentRecord,
+  MentorStudentDetailPayload,
   MentorStudentRecord,
   MentorSummary,
   MentorWithCount,
@@ -183,11 +184,21 @@ export async function fetchMentorDashboard() {
 }
 
 export async function fetchMentorStudentDetail(studentId: string) {
-  const { payload } = await apiRequest<{ student: AuthUser }>(
+  const { payload } = await apiRequest<MentorStudentDetailPayload>(
     `/dashboards/mentor/students/${encodeURIComponent(studentId)}`,
     { cache: "no-store" }
   );
-  return payload.data.student;
+  return payload.data;
+}
+
+export async function saveMentorStudentFeedback(studentId: string, notes: string) {
+  const { payload } = await apiRequest<{
+    assignment: { id: string; notes: string; assignedAt: string };
+  }>(`/dashboards/mentor/students/${encodeURIComponent(studentId)}/feedback`, {
+    method: "PATCH",
+    body: { notes },
+  });
+  return payload.data.assignment;
 }
 
 export async function fetchAdminDashboardMetrics() {

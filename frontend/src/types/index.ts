@@ -175,6 +175,48 @@ export interface MentorStudentRecord extends AuthUser {
   scope: "assigned" | "all";
 }
 
+export interface MentorStudentDetailPayload {
+  student: AuthUser;
+  performance: {
+    readiness: {
+      overallScore: number;
+      classification: string;
+      isHighPotential: boolean;
+      calculatedAt: string;
+    } | null;
+    interviews: Array<{
+      id: string;
+      overallScore: number;
+      attemptedCount: number;
+      totalQuestions: number;
+      strongAreas: string[];
+      weakAreas: string[];
+      generatedAt: string;
+    }>;
+    simulations: Array<{
+      id: string;
+      companyName: string;
+      targetRole: string;
+      overallScore: number;
+      attemptedCount: number;
+      totalQuestions: number;
+      generatedAt: string;
+    }>;
+    arena: {
+      totalXp: number;
+      level: number;
+      challengesCompleted: number;
+      averageScore: number;
+      currentStreak: number;
+    };
+  };
+  assignment: {
+    id: string;
+    notes: string;
+    assignedAt: string;
+  } | null;
+}
+
 export interface AuditLogRecord {
   id: string;
   actorEmail: string;

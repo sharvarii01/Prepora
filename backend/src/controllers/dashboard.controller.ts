@@ -1,14 +1,20 @@
 import type { Request, Response } from "express";
 import {
   AuditLog,
+  CompanyInterviewReport,
+  InterviewReport,
+  LeaderboardEntry,
   MentorAssignment,
   Permission,
+  PlacementReadiness,
   Role,
   Session,
   User,
+  UserStreak,
   toSafeUser,
   type IUser,
 } from "../models";
+import { recordAuditLog } from "../services/audit.service";
 import { ApiError } from "../utils/ApiError";
 import { sendResponse } from "../utils/ApiResponse";
 import { asyncHandler } from "../utils/asyncHandler";
@@ -83,14 +89,121 @@ export const getMentorDashboard = asyncHandler(async (req: Request, res: Respons
 });
 
 export const getMentorStudentDetail = asyncHandler(async (req: Request, res: Response) => {
+  if (!req.auth) throw ApiError.unauthorized();
   const { studentId } = req.params as { studentId: string };
   const student = await User.findById(studentId);
   if (!student || student.role !== "student") {
     throw ApiError.notFound("Student record not found.", "STUDENT_NOT_FOUND");
   }
 
+  const [readiness, interviews, simulations, streak, globalEntry, assignment] = await Promise.all([
+    PlacementReadiness.findOne({ userId: student._id }).lean(),
+    InterviewReport.find({ userId: student._id })
+      .sort({ generatedAt: -1 })
+      .limit(5)
+      .select("overallScore attemptedCount totalQuestions strongAreas weakAreas generatedAt")
+      .lean(),
+    CompanyInterviewReport.find({ userId: student._id })
+      .sort({ generatedAt: -1 })
+      .limit(5)
+      .select("companyName targetRole overallScore attemptedCount totalQuestions generatedAt")
+      .lean(),
+    UserStreak.findOne({ userId: student._id }).lean(),
+    LeaderboardEntry.findOne({
+      userId: student._id,
+      scope: "global",
+      periodKey: "all",
+      category: "all",
+    }).lean(),
+    MentorAssignment.findOne({
+      mentorId: req.auth.user._id,
+      studentId: student._id,
+      status: "active",
+    }).lean(),
+  ]);
+
   sendResponse(res, 200, "Student record retrieved.", {
     student: toSafeUser(student),
+    performance: {
+      readiness: readiness
+        ? {
+            overallScore: readiness.overallScore,
+            classification: readiness.classification,
+            isHighPotential: readiness.isHighPotential,
+            calculatedAt: readiness.calculatedAt.toISOString(),
+          }
+        : null,
+      interviews: interviews.map((r) => ({
+        id: String(r._id),
+        overallScore: r.overallScore,
+        attemptedCount: r.attemptedCount,
+        totalQuestions: r.totalQuestions,
+        strongAreas: r.strongAreas.slice(0, 3),
+        weakAreas: r.weakAreas.slice(0, 3),
+        generatedAt: r.generatedAt.toISOString(),
+      })),
+      simulations: simulations.map((r) => ({
+        id: String(r._id),
+        companyName: r.companyName,
+        targetRole: r.targetRole,
+        overallScore: r.overallScore,
+        attemptedCount: r.attemptedCount,
+        totalQuestions: r.totalQuestions,
+        generatedAt: r.generatedAt.toISOString(),
+      })),
+      arena: {
+        totalXp: globalEntry?.totalXp ?? 0,
+        level: globalEntry?.level ?? 1,
+        challengesCompleted: globalEntry?.challengesCompleted ?? 0,
+        averageScore: globalEntry?.averageScore ?? 0,
+        currentStreak: streak?.currentStreak ?? 0,
+      },
+    },
+    assignment: assignment
+      ? {
+          id: String(assignment._id),
+          notes: assignment.notes,
+          assignedAt: assignment.assignedAt.toISOString(),
+        }
+      : null,
+  });
+});
+
+export const updateMentorStudentFeedback = asyncHandler(async (req: Request, res: Response) => {
+  if (!req.auth) throw ApiError.unauthorized();
+  const { studentId } = req.params as { studentId: string };
+  const { notes } = req.body as { notes: string };
+
+  const assignment = await MentorAssignment.findOne({
+    mentorId: req.auth.user._id,
+    studentId,
+    status: "active",
+  });
+  if (!assignment) {
+    throw ApiError.notFound(
+      "Active mentor-student assignment not found for your account.",
+      "ASSIGNMENT_NOT_FOUND"
+    );
+  }
+
+  assignment.notes = notes;
+  await assignment.save();
+
+  await recordAuditLog({
+    req,
+    action: "mentor.feedback_updated",
+    resourceType: "mentor_assignment",
+    resourceId: String(assignment._id),
+    outcome: "success",
+    details: { studentId, noteLength: notes.length },
+  });
+
+  sendResponse(res, 200, "Mentor feedback saved.", {
+    assignment: {
+      id: String(assignment._id),
+      notes: assignment.notes,
+      assignedAt: assignment.assignedAt.toISOString(),
+    },
   });
 });
 

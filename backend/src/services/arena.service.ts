@@ -656,9 +656,9 @@ export async function getLeaderboard(params: {
       .sort({ totalXp: -1, averageScore: -1, challengesCompleted: -1, currentStreak: -1 })
       .skip(skip)
       .limit(safeLimit)
-      .populate<{ userId: Pick<IUser, "_id" | "fullName" | "email"> | null }>(
+      .populate<{ userId: Pick<IUser, "_id" | "fullName"> | null }>(
         "userId",
-        "fullName email"
+        "fullName"
       )
       .lean(),
     LeaderboardEntry.countDocuments(filter),
