@@ -2,12 +2,16 @@ import mongoose from "mongoose";
 import { PROTECTED_ADMIN_PERMISSIONS } from "../config/permissions";
 import {
   AuditLog,
+  LeaderboardEntry,
   MentorAssignment,
   Permission,
+  RankingHistory,
   Role,
   RolePermission,
   Session,
   User,
+  UserAchievement,
+  UserStreak,
   toSafeUser,
   type IUser,
 } from "../models";
@@ -488,6 +492,10 @@ export async function deleteUserAccount(params: { actor: IUser; targetUserId: st
     MentorAssignment.deleteMany({
       $or: [{ mentorId: targetUser._id }, { studentId: targetUser._id }],
     }),
+    LeaderboardEntry.deleteMany({ userId: targetUser._id }),
+    RankingHistory.deleteMany({ userId: targetUser._id }),
+    UserStreak.deleteMany({ userId: targetUser._id }),
+    UserAchievement.deleteMany({ userId: targetUser._id }),
     User.deleteOne({ _id: targetUser._id }),
   ]);
 

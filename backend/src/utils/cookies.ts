@@ -6,6 +6,7 @@ export const COOKIE_NAMES = {
   ACCESS_TOKEN: "prepora_access",
   REFRESH_TOKEN: "prepora_refresh",
   CSRF_TOKEN: "prepora_csrf",
+  DEVICE_ID: "prepora_device_id",
 } as const;
 
 export function parseDurationToMs(duration: string, fallbackMs: number): number {
@@ -67,6 +68,22 @@ export function setCsrfCookie(res: Response): string {
     ...(env.COOKIE_DOMAIN ? { domain: env.COOKIE_DOMAIN } : {}),
   });
   return csrfToken;
+}
+
+export function setDeviceIdCookie(res: Response, existingDeviceId?: string): string {
+  const deviceId =
+    existingDeviceId && existingDeviceId.length >= 8
+      ? existingDeviceId
+      : generateSecureToken(24);
+  res.cookie(COOKIE_NAMES.DEVICE_ID, deviceId, {
+    httpOnly: true,
+    secure: env.isProduction,
+    sameSite: "lax",
+    maxAge: 2 * 365 * 86_400_000, // 2 years
+    path: "/",
+    ...(env.COOKIE_DOMAIN ? { domain: env.COOKIE_DOMAIN } : {}),
+  });
+  return deviceId;
 }
 
 export function clearAuthCookies(res: Response): void {

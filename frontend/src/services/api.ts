@@ -50,7 +50,7 @@ function readCookie(name: string): string | null {
 
 let inFlightRefresh: Promise<boolean> | null = null;
 
-async function attemptCookieRefresh(): Promise<boolean> {
+export async function attemptCookieRefresh(): Promise<boolean> {
   if (typeof window === "undefined") return false;
   if (inFlightRefresh) return inFlightRefresh;
 

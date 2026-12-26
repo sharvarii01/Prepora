@@ -68,6 +68,15 @@ function serializeChallenge(c: IChallenge, submittedSet?: Set<string>) {
   };
 }
 
+function getEffectiveCurrentStreak(lastActiveDay: string | null, storedStreak: number): number {
+  if (!lastActiveDay || storedStreak <= 0) return 0;
+  const todayUtc = new Date(`${getDayKey()}T00:00:00Z`).getTime();
+  const lastUtc = new Date(`${lastActiveDay}T00:00:00Z`).getTime();
+  const diffDays = Math.round((todayUtc - lastUtc) / 86_400_000);
+  // Show 0 if lastActiveDay is before yesterday (UTC)
+  return diffDays <= 1 ? storedStreak : 0;
+}
+
 async function getOrCreateStreak(userId: string) {
   const weekKey = getIsoWeekKey();
   const existing = await UserStreak.findOne({ userId });
@@ -365,7 +374,7 @@ export async function getArenaOverview(userId: string) {
       totalXp: streak.totalXp,
       level: streak.level,
       nextLevelXp: getXpForNextLevel(streak.level),
-      currentStreak: streak.currentStreak,
+      currentStreak: getEffectiveCurrentStreak(streak.lastActiveDay, streak.currentStreak),
       longestStreak: streak.longestStreak,
       weeklyCompletedCount: streak.weeklyCompletedCount,
       weeklyGoal: streak.weeklyGoal,
@@ -580,7 +589,7 @@ export async function submitChallengeSolution(params: {
       category: "all",
       xpDelta: totalXpDelta,
       score: evalResult.overallScore,
-      currentStreak: streak.currentStreak,
+      currentStreak: getEffectiveCurrentStreak(streak.lastActiveDay, streak.currentStreak),
       level: streak.level,
     }),
     upsertLeaderboardBucket({
@@ -590,7 +599,7 @@ export async function submitChallengeSolution(params: {
       category: "all",
       xpDelta: totalXpDelta,
       score: evalResult.overallScore,
-      currentStreak: streak.currentStreak,
+      currentStreak: getEffectiveCurrentStreak(streak.lastActiveDay, streak.currentStreak),
       level: streak.level,
     }),
     upsertLeaderboardBucket({
@@ -600,7 +609,7 @@ export async function submitChallengeSolution(params: {
       category: "all",
       xpDelta: totalXpDelta,
       score: evalResult.overallScore,
-      currentStreak: streak.currentStreak,
+      currentStreak: getEffectiveCurrentStreak(streak.lastActiveDay, streak.currentStreak),
       level: streak.level,
     }),
     upsertLeaderboardBucket({
@@ -610,7 +619,7 @@ export async function submitChallengeSolution(params: {
       category: challenge.category,
       xpDelta: totalXpDelta,
       score: evalResult.overallScore,
-      currentStreak: streak.currentStreak,
+      currentStreak: getEffectiveCurrentStreak(streak.lastActiveDay, streak.currentStreak),
       level: streak.level,
     }),
   ]);
@@ -684,7 +693,7 @@ export async function submitChallengeSolution(params: {
     stats: {
       totalXp: streak.totalXp,
       level: streak.level,
-      currentStreak: streak.currentStreak,
+      currentStreak: getEffectiveCurrentStreak(streak.lastActiveDay, streak.currentStreak),
       weeklyCompletedCount: streak.weeklyCompletedCount,
       weeklyGoal: streak.weeklyGoal,
       globalRank,
@@ -785,7 +794,7 @@ export async function getUserArenaStats(userId: string) {
       totalXp: streak.totalXp,
       level: streak.level,
       nextLevelXp: getXpForNextLevel(streak.level),
-      currentStreak: streak.currentStreak,
+      currentStreak: getEffectiveCurrentStreak(streak.lastActiveDay, streak.currentStreak),
       longestStreak: streak.longestStreak,
       weeklyCompletedCount: streak.weeklyCompletedCount,
       weeklyGoal: streak.weeklyGoal,

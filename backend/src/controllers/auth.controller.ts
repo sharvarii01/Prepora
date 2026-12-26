@@ -10,6 +10,7 @@ import {
   clearAuthCookies,
   setAuthCookies,
   setCsrfCookie,
+  setDeviceIdCookie,
 } from "../utils/cookies";
 import { extractClientIp, extractDeviceContext } from "../utils/device";
 import { verifyAccessToken, verifyRefreshToken } from "../utils/jwt";
@@ -50,7 +51,9 @@ export const resendVerification = asyncHandler(async (req: Request, res: Respons
 
 export const login = asyncHandler(async (req: Request, res: Response) => {
   const { email, password } = req.body as { email: string; password: string };
-  const device = extractDeviceContext(req);
+  const existingDeviceId = req.cookies?.[COOKIE_NAMES.DEVICE_ID] as string | undefined;
+  const deviceId = setDeviceIdCookie(res, existingDeviceId);
+  const device = extractDeviceContext(req, deviceId);
   const result = await authService.loginUser({ email, password }, device);
 
   const csrfToken = setAuthCookies(res, result.accessToken, result.refreshToken);
@@ -70,7 +73,9 @@ export const refresh = asyncHandler(async (req: Request, res: Response) => {
     throw ApiError.unauthorized("Refresh token missing.", "REFRESH_MISSING");
   }
 
-  const device = extractDeviceContext(req);
+  const existingDeviceId = req.cookies?.[COOKIE_NAMES.DEVICE_ID] as string | undefined;
+  const deviceId = setDeviceIdCookie(res, existingDeviceId);
+  const device = extractDeviceContext(req, deviceId);
   const result = await authService.refreshAuthSession(rawRefreshToken, device);
   const csrfToken = setAuthCookies(res, result.accessToken, result.refreshToken);
   const { permissions } = await resolveRolePermissions(result.user.role);

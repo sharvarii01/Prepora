@@ -45,7 +45,12 @@ import { useAuth } from "@/context/auth-context";
 import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/services/api";
 import { fetchLeaderboard } from "@/services/arena.service";
-import type { ChallengeCategory, LeaderboardRow, LeaderboardScope } from "@/types/arena";
+import {
+  getRankTier,
+  type ChallengeCategory,
+  type LeaderboardRow,
+  type LeaderboardScope,
+} from "@/types/arena";
 
 const CATEGORY_OPTIONS: Array<{ value: ChallengeCategory; label: string }> = [
   { value: "dsa", label: "DSA" },
@@ -297,9 +302,14 @@ function LeaderboardContent() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          <Badge variant="outline" className="font-mono text-[11px]">
-                            Lv. {row.level}
-                          </Badge>
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant={getRankTier(row.level).variant} className="text-[10px]">
+                              {getRankTier(row.level).name}
+                            </Badge>
+                            <span className="font-mono text-[11px] text-muted-foreground">
+                              Lv.{row.level}
+                            </span>
+                          </div>
                         </TableCell>
                         <TableCell className="text-right font-mono font-semibold text-primary">
                           <span className="inline-flex items-center justify-end gap-1">

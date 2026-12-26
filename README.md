@@ -15,17 +15,17 @@ PREPORA is a full-stack career preparation platform that helps students and prof
 | Module | Status | Key Capabilities |
 | --- | --- | --- |
 | **Task 1 — Adaptive AI Interview Engine** | Completed | Dynamic question generation across 9 technical domains (`Java`, `Python`, `JavaScript`, `React`, `SQL`, `DSA`, `DBMS`, `Operating Systems`, `Computer Networks`), real-time difficulty adaptation, 5-dimension evaluation, skip handling, and comprehensive post-interview reports. |
-| **Task 2 — AI Placement Readiness Engine** | Completed | In-memory PDF resume upload (`multer` + `pdf-parse`, 5 MB limit) & AI extraction, skill assessments, admin-configurable deterministic weighted scoring (`0–100`), candidate classification (`Placement Ready`, `Needs Improvement`, `Requires Strong Preparation`, plus `High Potential`), personalized learning roadmaps, progress tracking, and historical trends. |
-| **Task 3 — AI Recruiter Simulator** | Completed | 8 configurable company simulation profiles (`Google`, `Amazon`, `Microsoft`, `TCS`, `Infosys`, `Wipro`, `Accenture`, `Startups`), 8 target roles, 6 interview rounds (`Technical`, `DSA & Coding`, `System Design`, `Project Discussion`, `HR`, `Managerial`), session history, retries, and company-aligned AI feedback. Reuses Task 1 models and adaptive difficulty logic. |
-| **Task 4 — Peer Challenge Arena** | Completed | 6 challenge categories (`HR`, `Technical`, `Aptitude`, `Domain-Specific`, `DSA`, `Communication Skills`), daily/weekly/custom AI-generated challenges, duplicate-submission prevention, live AI evaluation, server-side XP & level curve, streaks, 8 seeded achievement badges, global/weekly/monthly/category leaderboards, and ranking history. |
-| **Task 5 — Enterprise Authentication** | Completed | Registration with live password strength meter, Nodemailer email verification, HTTP-only `prepora_access` & rotating `prepora_refresh` cookies, double-submit CSRF protection, forgot/reset password, account lockout & rate limiting, device-tracked sessions, login history, password history, and security alerts. |
-| **Task 6 — Role-Based Access Control (RBAC)** | Completed | 31 granular permissions, 3 seeded system roles (`student`, `mentor`, `administrator`), extensible role/permission management, mentor-student assignment scoping, protected frontend routes, dynamic UI permissions, and administrative audit logging. |
+| **Task 2 — AI Placement Readiness Engine** | Completed | In-memory PDF resume upload (`multer` + `pdf-parse`, 5 MB limit) & AI extraction, skill assessments (explicit self-ratings stored separately, blended once `75%` evidence / `25%` self), admin-configurable deterministic weighted scoring (`0–100`), candidate classification (`Placement Ready`, `Needs Improvement`, `Requires Strong Preparation`, plus `High Potential` requiring score + 30-day growth), personalized learning roadmaps (with history, completed items, and outdated flag), progress tracking, and automatic refresh after interviews/simulations or admin config changes. |
+| **Task 3 — AI Recruiter Simulator** | Completed | 8 configurable company simulation profiles (`Google`, `Amazon`, `Microsoft`, `TCS`, `Infosys`, `Wipro`, `Accenture`, `Startups`), 8 target roles, 6 interview rounds (`Technical`, `DSA & Coding`, `System Design`, `Project Discussion`, `HR`, `Managerial`), skipped/unanswered scored as `0`, repeated-answer & duplicate-question guards, session history, retries, and company-aligned AI feedback. Reuses Task 1 models and adaptive difficulty logic. |
+| **Task 4 — Peer Challenge Arena** | Completed | 6 challenge categories (`HR`, `Technical`, `Aptitude`, `Domain-Specific`, `DSA`, `Communication Skills`), background daily/weekly auto-generation with partial unique index, admin-only manual generation (`challenge:manage`), duplicate-submission prevention, live AI evaluation, server-side XP/levels & derived named rank tiers (`Bronze`–`Diamond`), stale-aware UTC streaks, 8 seeded achievement badges, global/weekly/monthly/category leaderboards, and ranking history. |
+| **Task 5 — Enterprise Authentication** | Completed | Registration with live password strength meter, Nodemailer email verification, HTTP-only `prepora_access` & rotating `prepora_refresh` cookies, long-lived `prepora_device_id` cookie, double-submit CSRF protection, enumeration-safe `forgot-password` / `resend-verification`, atomic lockout & rate limiting, 90-day default password expiry, device-tracked sessions (with refresh-cookie logout fallback), login history, password history, and security alerts. |
+| **Task 6 — Role-Based Access Control (RBAC)** | Completed | 31 granular permissions, 3 seeded system roles (`student`, `mentor`, `administrator`), non-admin privilege-escalation guards, permission-based mentor/student eligibility (`dashboard:mentor` / `dashboard:student`), extensible role/permission management, mentor-student assignment scoping with cross-module review & feedback, cascading arena cleanup on user deletion, protected frontend routes, and administrative audit logging. |
 
 ---
 
 ## Tech Stack
 
-- **Frontend:** Next.js `15` (App Router), React `19`, TypeScript, Tailwind CSS, **shadcn/ui** (29 Radix UI primitives), Lucide React, Recharts (`ChartContainer`), Framer Motion
+- **Frontend:** Next.js `15.2.9` (App Router), React `19`, TypeScript, Tailwind CSS, **shadcn/ui** (29 Radix UI primitives), Lucide React, Recharts (`ChartContainer`), Framer Motion
 - **Backend:** Node.js (`>=20`), Express.js, TypeScript, Zod validation, Helmet, CORS, Multer, `pdf-parse`, Nodemailer, `bcryptjs`, JWT
 - **Database:** MongoDB & Mongoose ODM (**35 models** across auth, RBAC, interviews, recruiter simulations, readiness, and arena)
 - **AI Layer:** Server-side dual-provider service supporting **Groq** (`openai/gpt-oss-120b` default) and **Google Gemini** (`gemini-2.0-flash`), with timeout handling and strict Zod response parsing
@@ -187,7 +187,7 @@ All protected mutation routes require HTTP-only session cookies and the `X-CSRF-
 | --- | --- | --- | --- |
 | `GET` | `/arena` | `challenge:participate` | Arena overview (AI status, featured daily/weekly challenges, user stats) |
 | `GET` | `/` | `challenge:participate` or `challenge:manage` | Filterable, paginated challenge listing |
-| `POST` | `/generate` | `challenge:participate` or `challenge:manage` + CSRF | Generates a new AI challenge stored in MongoDB |
+| `POST` | `/generate` | `challenge:manage` + CSRF | Generates a new AI challenge stored in MongoDB (daily/weekly system challenges auto-generate in background) |
 | `GET` | `/:challengeId` | `challenge:participate` or `challenge:manage` | Challenge prompt & user submission/evaluation (never leaks rubric key points) |
 | `POST` | `/:challengeId/submit` | `challenge:participate` + CSRF | Evaluates solution via AI, prevents duplicates (`409`), awards XP, updates streak & unlocks badges |
 | `GET` | `/leaderboard` | `leaderboard:read` | Paginated live leaderboard (`global`, `weekly`, `monthly`, `category`) |
@@ -238,7 +238,7 @@ AUTH_LOCKOUT_MINUTES=15
 SESSION_MAX_CONCURRENT=5
 SESSION_INACTIVITY_HOURS=72
 PASSWORD_HISTORY_COUNT=5
-PASSWORD_EXPIRY_DAYS=0
+PASSWORD_EXPIRY_DAYS=90
 COOKIE_DOMAIN=
 
 # AI Service Configuration (Groq default, Google Gemini optional — server-side only)
@@ -246,6 +246,8 @@ AI_PROVIDER=groq
 GROQ_API_KEY=your_groq_api_key_here
 GROQ_MODEL=openai/gpt-oss-120b
 AI_TIMEOUT_MS=30000
+AI_USER_MAX_REQUESTS_PER_MINUTE=20
+AI_GLOBAL_MAX_REQUESTS_PER_MINUTE=120
 GEMINI_API_KEY=your_gemini_api_key_here
 GEMINI_MODEL=gemini-2.0-flash
 GEMINI_TIMEOUT_MS=30000
@@ -282,12 +284,13 @@ NEXT_PUBLIC_APP_NAME=PREPORA
 ## Running & Verifying
 
 ```bash
-npm run install:all   # Install backend and frontend dependencies
-npm run dev           # Start backend (port 4001) and frontend (port 4000) concurrently
-npm run typecheck     # TypeScript checks for both workspaces
-npm run lint          # ESLint checks for both workspaces
-npm run build         # Production builds for both workspaces (25 Next.js routes)
-npm run format:check  # Prettier formatting check
+npm run install:all        # Install backend and frontend dependencies
+npm run dev                # Start backend (port 4001) and frontend (port 4000) concurrently
+npm --prefix backend test  # Run automated backend tests (isolated test DBs, stubbed AI, no SMTP)
+npm run typecheck          # TypeScript checks for both workspaces
+npm run lint               # ESLint checks for both workspaces
+npm run build              # Production builds for both workspaces (25 Next.js routes)
+npm run format:check       # Prettier formatting check
 ```
 
 Health check: `GET http://localhost:4001/api/v1/health`

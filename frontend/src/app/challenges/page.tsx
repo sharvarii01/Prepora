@@ -57,11 +57,12 @@ import {
   fetchChallengesList,
   generateChallenge,
 } from "@/services/arena.service";
-import type {
-  ArenaOverviewPayload,
-  ChallengeCadence,
-  ChallengeCategory,
-  ChallengeItem,
+import {
+  getRankTier,
+  type ArenaOverviewPayload,
+  type ChallengeCadence,
+  type ChallengeCategory,
+  type ChallengeItem,
 } from "@/types/arena";
 import type { InterviewDifficulty } from "@/types/interview";
 
@@ -295,7 +296,7 @@ function ArenaContent() {
       {stats ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
-            label={`Level ${stats.level}`}
+            label={`Level ${stats.level} · ${getRankTier(stats.level).name}`}
             value={`${stats.totalXp} XP`}
             tone="primary"
             icon={<Zap className="h-4 w-4" />}

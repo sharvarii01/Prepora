@@ -20,7 +20,7 @@ export function extractClientIp(req: Request): string {
   return req.ip || req.socket.remoteAddress || "unknown";
 }
 
-export function extractDeviceContext(req: Request): DeviceContext {
+export function extractDeviceContext(req: Request, deviceIdOverride?: string): DeviceContext {
   const userAgent = (req.headers["user-agent"] ?? "Unknown Agent").slice(0, 512);
   const ipAddress = extractClientIp(req);
   const parser = new UAParser(userAgent);
@@ -38,7 +38,12 @@ export function extractDeviceContext(req: Request): DeviceContext {
   const vendorModel = [result.device.vendor, result.device.model].filter(Boolean).join(" ").trim();
   const deviceName = vendorModel || `${osName} · ${browserName}`;
 
-  const fingerprintSeed = `${browserName}|${osName}|${deviceType}|${vendorModel}`;
+  const cookieDeviceId =
+    deviceIdOverride ?? (req.cookies?.prepora_device_id as string | undefined);
+  const fingerprintSeed =
+    cookieDeviceId && cookieDeviceId.trim().length > 0
+      ? `device:${cookieDeviceId.trim()}`
+      : `${browserName}|${osName}|${deviceType}|${vendorModel}`;
   const deviceFingerprint = crypto.createHash("sha256").update(fingerprintSeed).digest("hex");
 
   return {

@@ -135,3 +135,17 @@ export interface UserArenaStatsPayload {
     recordedAt: string;
   }>;
 }
+
+/**
+ * Named rank tier derived purely from existing user level (no new DB collection).
+ */
+export function getRankTier(level: number): {
+  name: "Bronze" | "Silver" | "Gold" | "Platinum" | "Diamond";
+  variant: "secondary" | "outline" | "warning" | "accent" | "success";
+} {
+  if (level >= 12) return { name: "Diamond", variant: "success" };
+  if (level >= 8) return { name: "Platinum", variant: "accent" };
+  if (level >= 5) return { name: "Gold", variant: "warning" };
+  if (level >= 3) return { name: "Silver", variant: "outline" };
+  return { name: "Bronze", variant: "secondary" };
+}

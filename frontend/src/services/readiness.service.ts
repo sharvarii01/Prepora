@@ -1,5 +1,5 @@
 import { publicEnv } from "@/lib/env";
-import { ApiClientError, apiRequest } from "@/services/api";
+import { ApiClientError, apiRequest, attemptCookieRefresh } from "@/services/api";
 import type { ApiErrorResponse, ApiResponse } from "@/types";
 import type {
   CandidateTrack,
@@ -36,16 +36,27 @@ export async function uploadResumePdf(params: {
   formData.append("targetTrack", params.targetTrack);
   formData.append("targetRole", params.targetRole);
 
-  const csrfToken = readCsrfCookie();
-  const response = await fetch(`${publicEnv.apiUrl}/readiness/resume`, {
-    method: "POST",
-    credentials: "include",
-    headers: {
-      Accept: "application/json",
-      ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
-    },
-    body: formData,
-  });
+  const executeUpload = async () => {
+    const csrfToken = readCsrfCookie();
+    return fetch(`${publicEnv.apiUrl}/readiness/resume`, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        Accept: "application/json",
+        ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+      },
+      body: formData,
+    });
+  };
+
+  let response = await executeUpload();
+  // m5: Retry once after refreshing an expired access cookie on 401
+  if (response.status === 401) {
+    const refreshed = await attemptCookieRefresh();
+    if (refreshed) {
+      response = await executeUpload();
+    }
+  }
 
   const json = (await response.json().catch(() => null)) as
     | ApiResponse<{
