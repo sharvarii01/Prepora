@@ -1,0 +1,190 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Architectural Slate Canvas + Deep Indigo Primary + Teal Growth Accent */
+    --background: 210 40% 98.5%;
+    --foreground: 222 47% 11%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+
+    /* Primary: Deep Royal Indigo (#4338CA) */
+    --primary: 243 60% 50%;
+    --primary-foreground: 0 0% 100%;
+
+    /* Secondary: Refined Cool Slate Surface */
+    --secondary: 220 26% 94%;
+    --secondary-foreground: 222 47% 14%;
+
+    /* Muted */
+    --muted: 218 25% 95%;
+    --muted-foreground: 218 14% 43%;
+
+    /* Accent: Crisp Teal-Emerald (#0D9488) */
+    --accent: 175 76% 32%;
+    --accent-foreground: 0 0% 100%;
+
+    /* Semantic Status Tokens */
+    --success: 158 64% 36%;
+    --success-foreground: 0 0% 100%;
+
+    --warning: 38 92% 45%;
+    --warning-foreground: 222 47% 11%;
+
+    --destructive: 350 78% 52%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Structural Tokens */
+    --border: 218 22% 89%;
+    --input: 218 22% 86%;
+    --ring: 243 60% 50%;
+    --radius: 0.75rem;
+
+    /* Sidebar Tokens */
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 222 40% 18%;
+    --sidebar-primary: 243 60% 50%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 28% 95%;
+    --sidebar-accent-foreground: 222 47% 11%;
+    --sidebar-border: 218 22% 90%;
+    --sidebar-ring: 243 60% 50%;
+
+    /* Data Visualization Tokens (Recharts / shadcn Chart) */
+    --chart-1: 243 60% 50%;
+    --chart-2: 175 76% 32%;
+    --chart-3: 217 91% 55%;
+    --chart-4: 38 92% 48%;
+    --chart-5: 350 78% 55%;
+
+    /* Motion Timing Tokens */
+    --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+    --duration-fast: 150ms;
+    --duration-base: 240ms;
+    --duration-slow: 360ms;
+  }
+
+  .dark {
+    /* Deep Obsidian Navy Canvas + Crisp Luminous Indigo + Soft Teal Accent */
+    --background: 225 42% 5.5%;
+    --foreground: 214 32% 94%;
+
+    --card: 225 36% 8.5%;
+    --card-foreground: 214 32% 94%;
+
+    --popover: 225 38% 9.5%;
+    --popover-foreground: 214 32% 94%;
+
+    /* Primary: Luminous Indigo (#6366F1) */
+    --primary: 239 84% 67%;
+    --primary-foreground: 225 42% 6%;
+
+    /* Secondary */
+    --secondary: 224 28% 15%;
+    --secondary-foreground: 214 32% 92%;
+
+    /* Muted */
+    --muted: 224 26% 13.5%;
+    --muted-foreground: 217 18% 64%;
+
+    /* Accent: Crisp Teal (#2DD4BF) */
+    --accent: 172 66% 50%;
+    --accent-foreground: 225 42% 6%;
+
+    /* Semantic Status Tokens */
+    --success: 158 64% 48%;
+    --success-foreground: 225 42% 6%;
+
+    --warning: 38 92% 58%;
+    --warning-foreground: 225 42% 6%;
+
+    --destructive: 350 84% 62%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Structural Tokens */
+    --border: 224 24% 17%;
+    --input: 224 24% 20%;
+    --ring: 239 84% 67%;
+
+    /* Sidebar Tokens */
+    --sidebar-background: 225 38% 7.5%;
+    --sidebar-foreground: 214 28% 88%;
+    --sidebar-primary: 239 84% 67%;
+    --sidebar-primary-foreground: 225 42% 6%;
+    --sidebar-accent: 224 26% 14%;
+    --sidebar-accent-foreground: 214 32% 94%;
+    --sidebar-border: 224 24% 15%;
+    --sidebar-ring: 239 84% 67%;
+
+    /* Data Visualization Tokens */
+    --chart-1: 239 84% 67%;
+    --chart-2: 172 66% 50%;
+    --chart-3: 212 96% 64%;
+    --chart-4: 38 92% 60%;
+    --chart-5: 350 84% 64%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display tracking-tight;
+  }
+
+  /* Refined scrollbars */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-border rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-muted-foreground/40;
+  }
+}
+
+@layer utilities {
+  .bg-grid-subtle {
+    background-image:
+      linear-gradient(to right, hsl(var(--border) / 0.45) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(var(--border) / 0.45) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  .brand-gradient-text {
+    background: linear-gradient(125deg, hsl(var(--primary)) 0%, hsl(var(--accent)) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
