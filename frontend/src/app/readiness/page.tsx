@@ -828,11 +828,26 @@ function ReadinessContent() {
               title={`${roadmap.targetRole} Roadmap (${roadmap.candidateTrack})`}
               description={roadmap.summary}
               headerAction={
-                <Badge variant="accent">
-                  {completedCount}/{roadmap.items.length} done ({roadmapPct}%)
-                </Badge>
+                <div className="flex flex-wrap items-center gap-2">
+                  {roadmap.isOutdated ? (
+                    <Badge variant="warning">Outdated</Badge>
+                  ) : null}
+                  <Badge variant="accent">
+                    {completedCount}/{roadmap.items.length} done ({roadmapPct}%)
+                  </Badge>
+                </div>
               }
             >
+              {roadmap.isOutdated ? (
+                <Alert variant="warning" className="mb-4">
+                  <AlertTriangle className="h-4 w-4" />
+                  <AlertTitle>Roadmap may be outdated</AlertTitle>
+                  <AlertDescription>
+                    {roadmap.outdatedReason ??
+                      "Your weak areas changed since this roadmap was generated. Click Regenerate Roadmap for updated guidance."}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
               <Progress value={roadmapPct} className="mb-5" />
               <Accordion type="multiple" defaultValue={roadmap.items.slice(0, 1).map((i) => i.category)} className="w-full">
                 {Array.from(new Set(roadmap.items.map((i) => i.category))).map((category) => {

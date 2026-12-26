@@ -494,8 +494,23 @@ export async function deleteUserAccount(params: { actor: IUser; targetUserId: st
   return deletedSummary;
 }
 
+export async function getRoleNamesWithPermission(permissionKey: string): Promise<string[]> {
+  const perm = await Permission.findOne({ key: permissionKey.toLowerCase().trim() }).select("_id").lean();
+  if (!perm) return [];
+  const mappings = await RolePermission.find({ permissionId: perm._id })
+    .populate<{ roleId: { name: string; isActive: boolean } | null }>("roleId", "name isActive")
+    .lean();
+  return mappings
+    .filter((m) => m.roleId && typeof m.roleId === "object" && m.roleId.isActive)
+    .map((m) => m.roleId!.name);
+}
+
 export async function listMentors() {
-  const mentors = await User.find({ role: "mentor", isActive: true }).sort({ fullName: 1 });
+  const mentorRoleNames = await getRoleNamesWithPermission("dashboard:mentor");
+  const mentors = await User.find({
+    role: { $in: mentorRoleNames },
+    isActive: true,
+  }).sort({ fullName: 1 });
   const counts = await MentorAssignment.aggregate<{ _id: mongoose.Types.ObjectId; count: number }>([
     { $match: { status: "active" } },
     { $group: { _id: "$mentorId", count: { $sum: 1 } } },
@@ -561,9 +576,15 @@ export async function assignMentorToStudent(params: {
   if (!mentor || !mentor.isActive) {
     throw ApiError.notFound("Mentor account not found or inactive.", "MENTOR_NOT_FOUND");
   }
-  if (mentor.role !== "mentor") {
+  const [{ permissions: mentorPerms }, { permissions: studentPerms }] = await Promise.all([
+    resolveRolePermissions(mentor.role),
+    student && student.isActive
+      ? resolveRolePermissions(student.role)
+      : Promise.resolve<{ permissions: string[] }>({ permissions: [] }),
+  ]);
+  if (!mentorPerms.includes("dashboard:mentor")) {
     throw ApiError.badRequest(
-      "Selected mentor account does not have the Mentor role.",
+      "Selected mentor account does not hold the dashboard:mentor permission.",
       undefined,
       "INVALID_MENTOR_ROLE"
     );
@@ -571,9 +592,9 @@ export async function assignMentorToStudent(params: {
   if (!student || !student.isActive) {
     throw ApiError.notFound("Student account not found or inactive.", "STUDENT_NOT_FOUND");
   }
-  if (student.role !== "student") {
+  if (!studentPerms.includes("dashboard:student")) {
     throw ApiError.badRequest(
-      "Selected target account does not have the Student role.",
+      "Selected target account does not hold the dashboard:student permission.",
       undefined,
       "INVALID_STUDENT_ROLE"
     );

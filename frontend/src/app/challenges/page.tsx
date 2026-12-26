@@ -16,6 +16,7 @@ import {
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PermissionGate } from "@/components/auth/permission-gate";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import {
   AppButton,
@@ -216,68 +217,70 @@ function ArenaContent() {
                 Achievements
               </Link>
             </Button>
-            <Dialog open={genOpen} onOpenChange={setGenOpen}>
-              <DialogTrigger asChild>
-                <Button size="sm" disabled={overview !== null && !overview.ai.configured}>
-                  <Plus className="h-4 w-4" />
-                  Generate Challenge
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Generate AI Challenge</DialogTitle>
-                  <DialogDescription>
-                    Creates a fresh, non-duplicate challenge stored in MongoDB Atlas for peers to attempt.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4 py-2">
-                  <div className="space-y-2">
-                    <Label>Category</Label>
-                    <Select value={genCategory} onValueChange={(v) => setGenCategory(v as ChallengeCategory)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="hr">HR</SelectItem>
-                        <SelectItem value="technical">Technical</SelectItem>
-                        <SelectItem value="aptitude">Aptitude</SelectItem>
-                        <SelectItem value="domain_specific">Domain-Specific</SelectItem>
-                        <SelectItem value="dsa">DSA</SelectItem>
-                        <SelectItem value="communication">Communication Skills</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
+            <PermissionGate permission="challenge:manage">
+              <Dialog open={genOpen} onOpenChange={setGenOpen}>
+                <DialogTrigger asChild>
+                  <Button size="sm" disabled={overview !== null && !overview.ai.configured}>
+                    <Plus className="h-4 w-4" />
+                    Generate Challenge
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Generate AI Challenge</DialogTitle>
+                    <DialogDescription>
+                      Creates a fresh, non-duplicate challenge stored in MongoDB Atlas for peers to attempt.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4 py-2">
                     <div className="space-y-2">
-                      <Label>Cadence</Label>
-                      <Select value={genCadence} onValueChange={(v) => setGenCadence(v as ChallengeCadence)}>
+                      <Label>Category</Label>
+                      <Select value={genCategory} onValueChange={(v) => setGenCategory(v as ChallengeCategory)}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="daily">Daily (60 base XP)</SelectItem>
-                          <SelectItem value="weekly">Weekly (120 base XP)</SelectItem>
-                          <SelectItem value="custom">Custom (80 base XP)</SelectItem>
+                          <SelectItem value="hr">HR</SelectItem>
+                          <SelectItem value="technical">Technical</SelectItem>
+                          <SelectItem value="aptitude">Aptitude</SelectItem>
+                          <SelectItem value="domain_specific">Domain-Specific</SelectItem>
+                          <SelectItem value="dsa">DSA</SelectItem>
+                          <SelectItem value="communication">Communication Skills</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="space-y-2">
-                      <Label>Difficulty</Label>
-                      <Select value={genDifficulty} onValueChange={(v) => setGenDifficulty(v as InterviewDifficulty)}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="beginner">Beginner (1.0×)</SelectItem>
-                          <SelectItem value="intermediate">Intermediate (1.4×)</SelectItem>
-                          <SelectItem value="advanced">Advanced (1.8×)</SelectItem>
-                        </SelectContent>
-                      </Select>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label>Cadence</Label>
+                        <Select value={genCadence} onValueChange={(v) => setGenCadence(v as ChallengeCadence)}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="daily">Daily (60 base XP)</SelectItem>
+                            <SelectItem value="weekly">Weekly (120 base XP)</SelectItem>
+                            <SelectItem value="custom">Custom (80 base XP)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Difficulty</Label>
+                        <Select value={genDifficulty} onValueChange={(v) => setGenDifficulty(v as InterviewDifficulty)}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="beginner">Beginner (1.0×)</SelectItem>
+                            <SelectItem value="intermediate">Intermediate (1.4×)</SelectItem>
+                            <SelectItem value="advanced">Advanced (1.8×)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                     </div>
                   </div>
-                </div>
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => setGenOpen(false)}>Cancel</Button>
-                  <AppButton loading={isGenerating} loadingText="Generating..." onClick={() => void handleGenerate()}>
-                    Generate
-                  </AppButton>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setGenOpen(false)}>Cancel</Button>
+                    <AppButton loading={isGenerating} loadingText="Generating..." onClick={() => void handleGenerate()}>
+                      Generate
+                    </AppButton>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </PermissionGate>
           </div>
         }
       />
@@ -394,10 +397,12 @@ function ArenaContent() {
             title="No challenges in this filter yet"
             description="Generate an AI challenge in any category to start earning XP and competing with peers."
             action={
-              <Button onClick={() => setGenOpen(true)} disabled={overview !== null && !overview.ai.configured}>
-                <Plus className="h-4 w-4" />
-                Generate First Challenge
-              </Button>
+              <PermissionGate permission="challenge:manage">
+                <Button onClick={() => setGenOpen(true)} disabled={overview !== null && !overview.ai.configured}>
+                  <Plus className="h-4 w-4" />
+                  Generate First Challenge
+                </Button>
+              </PermissionGate>
             }
           />
         ) : (

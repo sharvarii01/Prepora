@@ -15,6 +15,7 @@ import {
   type IUser,
 } from "../models";
 import { recordAuditLog } from "../services/audit.service";
+import { getRoleNamesWithPermission, resolveRolePermissions } from "../services/rbac.service";
 import { ApiError } from "../utils/ApiError";
 import { sendResponse } from "../utils/ApiResponse";
 import { asyncHandler } from "../utils/asyncHandler";
@@ -57,9 +58,10 @@ export const getMentorDashboard = asyncHandler(async (req: Request, res: Respons
   if (!req.auth) throw ApiError.unauthorized();
 
   const canReadAll = req.auth.permissions.includes("mentor:students_read_all");
+  const studentRoleNames = canReadAll ? await getRoleNamesWithPermission("dashboard:student") : [];
 
   const students = canReadAll
-    ? (await User.find({ role: "student", isActive: true }).sort({ fullName: 1 })).map((u) => ({
+    ? (await User.find({ role: { $in: studentRoleNames }, isActive: true }).sort({ fullName: 1 })).map((u) => ({
         ...toSafeUser(u),
         assignedAt: null as string | null,
         notes: "",
@@ -92,7 +94,11 @@ export const getMentorStudentDetail = asyncHandler(async (req: Request, res: Res
   if (!req.auth) throw ApiError.unauthorized();
   const { studentId } = req.params as { studentId: string };
   const student = await User.findById(studentId);
-  if (!student || student.role !== "student") {
+  if (!student) {
+    throw ApiError.notFound("Student record not found.", "STUDENT_NOT_FOUND");
+  }
+  const { permissions: studentPerms } = await resolveRolePermissions(student.role);
+  if (!studentPerms.includes("dashboard:student")) {
     throw ApiError.notFound("Student record not found.", "STUDENT_NOT_FOUND");
   }
 

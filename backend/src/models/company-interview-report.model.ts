@@ -26,6 +26,7 @@ export interface ICompanyInterviewReport extends Document {
   totalQuestions: number;
   attemptedCount: number;
   skippedCount: number;
+  repeatedAnswerCount: number;
   durationUsedSeconds: number;
   roundPerformance: IRoundPerformance[];
   dimensionAverages: IDimensionAverages;
@@ -73,6 +74,7 @@ const companyInterviewReportSchema = new Schema<ICompanyInterviewReport>(
     totalQuestions: { type: Number, required: true },
     attemptedCount: { type: Number, required: true },
     skippedCount: { type: Number, required: true },
+    repeatedAnswerCount: { type: Number, default: 0, min: 0 },
     durationUsedSeconds: { type: Number, required: true },
     roundPerformance: { type: [roundPerformanceSchema], default: [] },
     dimensionAverages: {

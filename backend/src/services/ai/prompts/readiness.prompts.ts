@@ -55,7 +55,18 @@ export function buildLearningRoadmapPrompt(params: {
   skillBreakdown: string;
   missingSkills: string[];
   weakAreas: string[];
+  recentHistory?: string[];
+  completedItems?: string[];
 }): string {
+  const historySection =
+    params.recentHistory && params.recentHistory.length > 0
+      ? params.recentHistory.join("\n")
+      : "No prior readiness snapshots yet.";
+  const completedSection =
+    params.completedItems && params.completedItems.length > 0
+      ? params.completedItems.join(", ")
+      : "None completed yet.";
+
   return `Generate a personalized, prioritized placement preparation roadmap strictly from the candidate's real skill gaps and data below.
 
 Candidate Track: ${params.candidateTrack}
@@ -64,6 +75,12 @@ Current Placement Readiness Score: ${params.overallScore}/100 (${params.classifi
 
 Current Skill Breakdown:
 ${params.skillBreakdown}
+
+Recent Readiness History:
+${historySection}
+
+Previously Completed Roadmap Items (do NOT repeat these; build progressively beyond them):
+${completedSection}
 
 Missing Skills from Resume: ${params.missingSkills.length > 0 ? params.missingSkills.join(", ") : "None specified"}
 Weak Areas: ${params.weakAreas.length > 0 ? params.weakAreas.join(", ") : "None identified yet"}

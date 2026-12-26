@@ -53,7 +53,7 @@ arenaRouter.get(
 arenaRouter.post(
   "/generate",
   verifyCsrf,
-  requireAnyPermission([PERMISSIONS.CHALLENGE_MANAGE, PERMISSIONS.CHALLENGE_PARTICIPATE]),
+  requirePermission(PERMISSIONS.CHALLENGE_MANAGE),
   validateRequest({ body: generateChallengeSchema }),
   arenaController.generateChallenge
 );

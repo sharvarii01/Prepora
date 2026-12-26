@@ -121,6 +121,8 @@ export async function generateAdaptiveQuestion(params: {
   coveredConcepts: string[];
   history: ConversationHistoryEntry[];
   shouldFollowUp: boolean;
+  followUpKind?: "deeper" | "foundational" | null;
+  userId?: string;
 }) {
   const prompt = buildNextQuestionPrompt(params);
   const result = await aiService.generateText(prompt, {
@@ -128,6 +130,7 @@ export async function generateAdaptiveQuestion(params: {
     temperature: 0.55,
     maxOutputTokens: 2000,
     responseMimeType: "application/json",
+    userId: params.userId,
   });
 
   const parsed = parseJsonResponse(result.text, generatedQuestionSchema);
@@ -148,6 +151,7 @@ export async function evaluateCandidateAnswer(params: {
   questionText: string;
   expectedKeyPoints: string[];
   answerText: string;
+  userId?: string;
 }): Promise<IAnswerEvaluation> {
   const prompt = buildEvaluateAnswerPrompt(params);
   const result = await aiService.generateText(prompt, {
@@ -155,6 +159,7 @@ export async function evaluateCandidateAnswer(params: {
     temperature: 0.2,
     maxOutputTokens: 2200,
     responseMimeType: "application/json",
+    userId: params.userId,
   });
 
   const parsed = parseJsonResponse(result.text, evaluationSchema);

@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import mongoose from "mongoose";
 import { env } from "../config/env";
-import { Session, User, type ISession, type IUser } from "../models";
+import { Session, User, isUserPasswordExpired, type ISession, type IUser } from "../models";
 import { resolveRolePermissions } from "../services/rbac.service";
 import { ApiError } from "../utils/ApiError";
 import { COOKIE_NAMES } from "../utils/cookies";
@@ -97,6 +97,23 @@ export async function requireAuth(
     const user = await User.findById(payload.sub);
     if (!user || !user.isActive) {
       throw ApiError.unauthorized("Account is inactive or no longer exists.", "ACCOUNT_INACTIVE");
+    }
+
+    // M8: Block protected APIs when password is expired, except auth recovery/session endpoints
+    if (isUserPasswordExpired(user)) {
+      const normalizedPath = (req.originalUrl ?? "").split("?")[0];
+      const allowedWhenExpired = new Set([
+        "/api/v1/auth/me",
+        "/api/v1/auth/change-password",
+        "/api/v1/auth/logout",
+        "/api/v1/auth/refresh",
+      ]);
+      if (!allowedWhenExpired.has(normalizedPath)) {
+        throw ApiError.forbidden(
+          "Your password has expired. Please update your password in Account Security to continue.",
+          "PASSWORD_EXPIRED"
+        );
+      }
     }
 
     const { permissions, hierarchyLevel } = await resolveRolePermissions(user.role);

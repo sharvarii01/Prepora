@@ -30,6 +30,7 @@ import {
   fetchAdminUsers,
   fetchMentorAssignments,
   fetchMentors,
+  fetchRolesCatalog,
   removeMentorAssignment,
 } from "@/services/rbac.service";
 import type { AuthUser, MentorAssignmentRecord, MentorWithCount } from "@/types";
@@ -49,13 +50,19 @@ export function MentorAssignmentsPanel() {
     setIsLoading(true);
     setError(null);
     try {
-      const [mentorList, studentRes, assignmentList] = await Promise.all([
+      const [mentorList, usersRes, rolesList, assignmentList] = await Promise.all([
         fetchMentors(),
-        fetchAdminUsers({ role: "student", limit: 100 }),
+        fetchAdminUsers({ limit: 100 }),
+        fetchRolesCatalog(),
         fetchMentorAssignments(),
       ]);
+      const studentRoleNames = new Set(
+        rolesList.filter((r) => r.isActive && r.permissions.includes("dashboard:student")).map((r) => r.name)
+      );
       setMentors(mentorList);
-      setStudents(studentRes.items.filter((s) => s.isActive));
+      setStudents(
+        usersRes.items.filter((s) => s.isActive && studentRoleNames.has(s.role.toLowerCase()))
+      );
       setAssignments(assignmentList);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Failed to load mentor assignments.");

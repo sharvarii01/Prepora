@@ -60,7 +60,7 @@ function VerifyEmailContent() {
     try {
       const res = await resendVerification(resendEmail.trim());
       setResendFeedback({
-        variant: res.data.alreadyVerified || res.data.emailSent ? "success" : "warning",
+        variant: "success",
         text: res.message,
       });
       toast.info(res.message);

@@ -86,10 +86,12 @@ export function classifyCandidate(params: {
     classification = "Requires Strong Preparation";
   }
 
+  // M5: High Potential strictly requires score >= min AND 30-day growth >= min (no shortcut)
   const growth = previousScore !== null ? overallScore - previousScore : 0;
   const isHighPotential =
+    previousScore !== null &&
     overallScore >= thresholds.highPotentialMinScore &&
-    (growth >= thresholds.highPotentialMinGrowth || overallScore >= thresholds.placementReadyMin);
+    growth >= thresholds.highPotentialMinGrowth;
 
   const reasons: string[] = [];
   if (classification === "Placement Ready") {
@@ -106,9 +108,7 @@ export function classifyCandidate(params: {
 
   if (isHighPotential) {
     reasons.push(
-      growth >= thresholds.highPotentialMinGrowth
-        ? `Additionally flagged as High Potential Candidate (+${growth} point improvement momentum).`
-        : "Additionally flagged as High Potential Candidate based on sustained high readiness."
+      `Additionally flagged as High Potential Candidate (+${growth} point improvement over recent window).`
     );
   }
 

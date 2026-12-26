@@ -317,16 +317,19 @@ export async function recalculatePlacementReadiness(
     | "skill_assessment"
     | "manual_recalculate"
     | "roadmap_progress"
-    | "weights_updated" = "manual_recalculate",
+    | "weights_updated"
+    | "interview_completed"
+    | "simulation_completed" = "manual_recalculate",
   selfRatings?: Array<{ category: SkillCategory; score: number }>
 ) {
-  const [config, latestResume, interviewReports, companyReports, existingHistory, activeRoadmap] =
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 86_400_000);
+  const [config, latestResume, interviewReports, companyReports, earliestWindowDoc, activeRoadmap] =
     await Promise.all([
       getOrCreateReadinessConfig(),
       ResumeAnalysis.findOne({ userId, isLatest: true }),
       InterviewReport.find({ userId }).sort({ generatedAt: -1 }),
       CompanyInterviewReport.find({ userId }).sort({ generatedAt: -1 }),
-      ReadinessHistory.find({ userId }).sort({ recordedAt: -1 }).limit(2),
+      ReadinessHistory.findOne({ userId, recordedAt: { $gte: thirtyDaysAgo } }).sort({ recordedAt: 1 }),
       LearningRoadmap.findOne({ userId, isActive: true }),
     ]);
 
@@ -369,7 +372,8 @@ export async function recalculatePlacementReadiness(
     config.weights
   );
 
-  const previousScore = existingHistory.length > 0 ? existingHistory[0].overallScore : null;
+  // M5: Compare against earliest score inside the recent 30-day window
+  const previousScore = earliestWindowDoc ? earliestWindowDoc.overallScore : null;
   const { classification, isHighPotential, classificationReason } = classifyCandidate({
     overallScore,
     previousScore,
@@ -445,6 +449,18 @@ export async function recalculatePlacementReadiness(
     ? await RoadmapProgress.countDocuments({ roadmapId: activeRoadmap._id, completed: true })
     : 0;
 
+  // M4: Flag active roadmap outdated when weak areas change
+  if (activeRoadmap) {
+    const prevKey = [...(activeRoadmap.weakAreasSnapshot ?? [])].sort().join("|");
+    const nextKey = [...weaknesses].sort().join("|");
+    if (prevKey !== nextKey && !activeRoadmap.isOutdated) {
+      activeRoadmap.isOutdated = true;
+      activeRoadmap.outdatedReason =
+        "Your weak areas have changed since this roadmap was generated. Regenerate for updated recommendations.";
+      await activeRoadmap.save();
+    }
+  }
+
   await ReadinessHistory.create({
     userId,
     overallScore,
@@ -469,7 +485,26 @@ export async function generatePersonalizedRoadmap(params: {
     params.userId,
     "manual_recalculate"
   );
-  const latestResume = await ResumeAnalysis.findOne({ userId: params.userId, isLatest: true });
+  const [latestResume, recentHistoryDocs, prevRoadmap] = await Promise.all([
+    ResumeAnalysis.findOne({ userId: params.userId, isLatest: true }),
+    ReadinessHistory.find({ userId: params.userId }).sort({ recordedAt: -1 }).limit(5).lean(),
+    LearningRoadmap.findOne({ userId: params.userId, isActive: true }),
+  ]);
+
+  const completedProgress = prevRoadmap
+    ? await RoadmapProgress.find({ roadmapId: prevRoadmap._id, completed: true }).lean()
+    : [];
+  const completedIdSet = new Set(completedProgress.map((p) => p.itemId));
+  const completedItems = prevRoadmap
+    ? prevRoadmap.items.filter((i) => completedIdSet.has(i.itemId)).map((i) => i.title)
+    : [];
+  const recentHistory = recentHistoryDocs
+    .slice()
+    .reverse()
+    .map(
+      (h) =>
+        `- ${new Date(h.recordedAt).toISOString().slice(0, 10)}: ${h.overallScore}/100 (${h.classification}, trigger: ${h.trigger})`
+    );
 
   const skillBreakdown = assessment.skills
     .map((s) => `- ${s.label}: ${s.score}/100 (source: ${s.source}, evidence: ${s.evidenceCount})`)
@@ -483,6 +518,8 @@ export async function generatePersonalizedRoadmap(params: {
     skillBreakdown,
     missingSkills: latestResume?.insights.missingSkills ?? [],
     weakAreas: readiness.weaknesses,
+    recentHistory,
+    completedItems,
   });
 
   await LearningRoadmap.updateMany(
@@ -497,6 +534,9 @@ export async function generatePersonalizedRoadmap(params: {
     targetRole: params.targetRole,
     summary: aiRoadmap.summary,
     items: aiRoadmap.items,
+    weakAreasSnapshot: readiness.weaknesses,
+    isOutdated: false,
+    outdatedReason: null,
     isActive: true,
     generatedAt: new Date(),
   });
@@ -555,8 +595,22 @@ export async function updateRoadmapItemProgress(params: {
 }
 
 export async function getReadinessDashboard(userId: string) {
-  const [config, resume, assessment, readiness, roadmap, history] = await Promise.all([
+  const [config, existingReadiness] = await Promise.all([
     getOrCreateReadinessConfig(),
+    PlacementReadiness.findOne({ userId }),
+  ]);
+
+  // M4: Lazily recalculate user readiness when admin updates weights/thresholds
+  if (
+    existingReadiness &&
+    config.updatedAt &&
+    existingReadiness.calculatedAt &&
+    config.updatedAt.getTime() > existingReadiness.calculatedAt.getTime()
+  ) {
+    await recalculatePlacementReadiness(userId, "weights_updated");
+  }
+
+  const [resume, assessment, readiness, roadmap, history] = await Promise.all([
     ResumeAnalysis.findOne({ userId, isLatest: true }),
     SkillAssessment.findOne({ userId }).sort({ assessedAt: -1 }),
     PlacementReadiness.findOne({ userId }),

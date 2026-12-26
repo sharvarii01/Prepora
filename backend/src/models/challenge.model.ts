@@ -73,6 +73,18 @@ const challengeSchema = new Schema<IChallenge>(
 );
 
 challengeSchema.index({ cadence: 1, periodKey: 1, category: 1 });
+// M6: Prevent concurrent duplicate AI-generated daily/weekly challenges per category & period
+challengeSchema.index(
+  { cadence: 1, periodKey: 1, category: 1 },
+  {
+    unique: true,
+    name: "unique_system_period_challenge",
+    partialFilterExpression: {
+      createdByType: "ai",
+      cadence: { $in: ["daily", "weekly"] },
+    },
+  }
+);
 challengeSchema.index({ createdAt: -1 });
 
 export const Challenge =

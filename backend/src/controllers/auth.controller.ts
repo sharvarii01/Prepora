@@ -12,7 +12,7 @@ import {
   setCsrfCookie,
 } from "../utils/cookies";
 import { extractClientIp, extractDeviceContext } from "../utils/device";
-import { verifyAccessToken } from "../utils/jwt";
+import { verifyAccessToken, verifyRefreshToken } from "../utils/jwt";
 
 export const issueCsrfToken = asyncHandler(async (_req: Request, res: Response) => {
   const csrfToken = setCsrfCookie(res);
@@ -45,10 +45,7 @@ export const verifyEmail = asyncHandler(async (req: Request, res: Response) => {
 export const resendVerification = asyncHandler(async (req: Request, res: Response) => {
   const { email } = req.body as { email: string };
   const result = await authService.resendVerificationEmail(email);
-  sendResponse(res, 200, result.message, {
-    alreadyVerified: result.alreadyVerified,
-    emailSent: result.emailSent,
-  });
+  sendResponse(res, 200, result.message, {});
 });
 
 export const login = asyncHandler(async (req: Request, res: Response) => {
@@ -98,6 +95,17 @@ export const logout = asyncHandler(async (req: Request, res: Response) => {
       }
     }
   }
+  // M10: Fallback to refresh cookie when access cookie is missing or expired
+  if (!sessionId) {
+    const refreshCookie = req.cookies?.[COOKIE_NAMES.REFRESH_TOKEN] as string | undefined;
+    if (refreshCookie) {
+      try {
+        sessionId = verifyRefreshToken(refreshCookie).sid;
+      } catch {
+        sessionId = undefined;
+      }
+    }
+  }
 
   await authService.logoutSession(sessionId);
   clearAuthCookies(res);
@@ -107,7 +115,7 @@ export const logout = asyncHandler(async (req: Request, res: Response) => {
 export const forgotPassword = asyncHandler(async (req: Request, res: Response) => {
   const { email } = req.body as { email: string };
   const result = await authService.requestPasswordReset(email, extractClientIp(req));
-  sendResponse(res, 200, result.message, { emailSent: result.emailSent });
+  sendResponse(res, 200, result.message, {});
 });
 
 export const resetPassword = asyncHandler(async (req: Request, res: Response) => {

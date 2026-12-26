@@ -24,7 +24,9 @@ import {
   type InterviewRoundType,
 } from "../models";
 import { ApiError } from "../utils/ApiError";
+import { isDuplicateQuestion, isRepeatedAnswer } from "../utils/text-similarity";
 import { aiService } from "./ai";
+import { recalculatePlacementReadiness } from "./readiness.service";
 import type { ConversationHistoryEntry } from "./ai/prompts/interview.prompts";
 import { computeNextDifficulty } from "./interview-ai.service";
 import {
@@ -39,6 +41,38 @@ const SIMULATION_DISCLAIMER =
 function avg(nums: number[]): number {
   if (nums.length === 0) return 0;
   return Math.round(nums.reduce((s, n) => s + n, 0) / nums.length);
+}
+
+function countTrailingFollowUps(questions: IInterviewQuestion[]): number {
+  let count = 0;
+  for (let i = questions.length - 1; i >= 0; i--) {
+    if (questions[i].isFollowUp) count += 1;
+    else break;
+  }
+  return count;
+}
+
+async function generateUniqueCompanyQuestion(
+  params: Parameters<typeof generateCompanyQuestion>[0],
+  priorQuestions: Array<{ questionText: string; concept: string }>
+) {
+  const extraConcepts = [...params.coveredConcepts];
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const candidate = await generateCompanyQuestion({
+      ...params,
+      coveredConcepts: extraConcepts,
+    });
+    if (!isDuplicateQuestion(candidate.questionText, candidate.concept, priorQuestions)) {
+      return candidate;
+    }
+    if (!extraConcepts.includes(candidate.concept)) {
+      extraConcepts.push(candidate.concept);
+    }
+  }
+  throw ApiError.serviceUnavailable(
+    "Unable to generate a unique non-duplicate question right now. Please retry.",
+    "DUPLICATE_QUESTION_GENERATED"
+  );
 }
 
 function resolveRoundForQuestion(
@@ -370,7 +404,7 @@ async function finalizeCompanyReport(
   }
   await session.save();
 
-  return CompanyInterviewReport.create({
+  const createdReport = await CompanyInterviewReport.create({
     sessionId: session._id,
     interviewId: interview._id,
     userId: session.userId,
@@ -384,6 +418,7 @@ async function finalizeCompanyReport(
     totalQuestions: session.totalQuestions,
     attemptedCount: data.attemptedCount,
     skippedCount: data.skippedCount,
+    repeatedAnswerCount: interview.repeatedAnswerAttempts?.length ?? 0,
     durationUsedSeconds: data.durationUsedSeconds,
     roundPerformance: data.roundPerformance,
     dimensionAverages: data.dimensionAverages,
@@ -398,6 +433,15 @@ async function finalizeCompanyReport(
     simulationDisclaimer: SIMULATION_DISCLAIMER,
     generatedAt: data.now,
   });
+
+  // M4: Refresh placement readiness best-effort without failing the simulation report
+  try {
+    await recalculatePlacementReadiness(String(session.userId), "simulation_completed");
+  } catch (err) {
+    console.error("[READINESS] Post-simulation recalculation failed:", err);
+  }
+
+  return createdReport;
 }
 
 export async function getCatalog() {
@@ -636,6 +680,22 @@ export async function submitCompanyAnswer(params: {
 
   const roundInfo = resolveRoundForQuestion(session.rounds, question.questionNumber);
 
+  // M1: Reject repeated answers before calling AI; record attempt & keep question pending
+  const [priorAnswers, priorQuestions] = await Promise.all([
+    InterviewAnswer.find({ interviewId: interview._id, isSkipped: false }).select("answerText").lean(),
+    InterviewQuestion.find({ interviewId: interview._id }).sort({ questionNumber: 1 }),
+  ]);
+  if (isRepeatedAnswer(params.answerText, priorAnswers.map((a) => a.answerText))) {
+    await Interview.updateOne(
+      { _id: interview._id },
+      { $push: { repeatedAnswerAttempts: { questionNumber: question.questionNumber, attemptedAt: new Date() } } }
+    );
+    throw ApiError.conflict(
+      "Your answer repeats an earlier response in this session. Please provide a new, specific answer for this question.",
+      "REPEATED_ANSWER"
+    );
+  }
+
   // 1. Do ALL AI calls (evaluation + next question OR report narrative) BEFORE persisting anything
   const evaluation = await evaluateCompanyAnswer({
     company,
@@ -646,6 +706,7 @@ export async function submitCompanyAnswer(params: {
     questionText: question.questionText,
     expectedKeyPoints: question.expectedKeyPoints,
     answerText: params.answerText,
+    userId: params.userId,
   });
 
   const isFinal = question.questionNumber >= session.totalQuestions;
@@ -657,8 +718,14 @@ export async function submitCompanyAnswer(params: {
     const nextNumber = question.questionNumber + 1;
     nextRoundInfo = resolveRoundForQuestion(session.rounds, nextNumber);
     const sameRound = nextRoundInfo.roundIndex === roundInfo.roundIndex;
-    const shouldFollowUp =
-      sameRound && evaluation.overallScore >= 40 && evaluation.overallScore < 85 && !question.isFollowUp;
+    const trailingFollowUps = countTrailingFollowUps(priorQuestions);
+    const wantsFollowUp = evaluation.overallScore >= 80 || evaluation.overallScore < 50;
+    const shouldFollowUp = sameRound && wantsFollowUp && trailingFollowUps < 2;
+    const followUpKind: "deeper" | "foundational" | null = shouldFollowUp
+      ? evaluation.overallScore >= 80
+        ? "deeper"
+        : "foundational"
+      : null;
 
     const history = await buildHistory(interview._id as mongoose.Types.ObjectId, {
       questionNumber: question.questionNumber,
@@ -670,18 +737,23 @@ export async function submitCompanyAnswer(params: {
       isSkipped: false,
       overallScore: evaluation.overallScore,
     });
-    generatedNext = await generateCompanyQuestion({
-      company,
-      targetRole: session.targetRole,
-      experienceLevel: session.experienceLevel,
-      roundType: nextRoundInfo.roundType,
-      targetDifficulty: evaluation.recommendedNextDifficulty,
-      questionNumber: nextNumber,
-      totalQuestions: session.totalQuestions,
-      coveredConcepts: interview.coveredConcepts,
-      history,
-      shouldFollowUp,
-    });
+    generatedNext = await generateUniqueCompanyQuestion(
+      {
+        company,
+        targetRole: session.targetRole,
+        experienceLevel: session.experienceLevel,
+        roundType: nextRoundInfo.roundType,
+        targetDifficulty: evaluation.recommendedNextDifficulty,
+        questionNumber: nextNumber,
+        totalQuestions: session.totalQuestions,
+        coveredConcepts: interview.coveredConcepts,
+        history,
+        shouldFollowUp,
+        followUpKind,
+        userId: params.userId,
+      },
+      priorQuestions.map((q) => ({ questionText: q.questionText, concept: q.concept }))
+    );
   } else {
     precomputedReport = await computeCompanyReportData(session, company, {
       questionId: question._id as mongoose.Types.ObjectId,

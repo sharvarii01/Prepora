@@ -238,37 +238,17 @@ export async function verifyEmailToken(rawToken: string): Promise<{ user: SafeUs
 
 export async function resendVerificationEmail(email: string): Promise<{
   message: string;
-  alreadyVerified: boolean;
-  emailSent: boolean;
 }> {
+  const genericMessage =
+    "If an unverified account matches that email, a verification link has been sent.";
   const user = await User.findOne({ email });
 
-  if (!user) {
-    // Generic message prevents account enumeration
-    return {
-      message: "If an unverified account matches that email, a verification link has been sent.",
-      alreadyVerified: false,
-      emailSent: false,
-    };
+  if (!user || user.isEmailVerified) {
+    return { message: genericMessage };
   }
 
-  if (user.isEmailVerified) {
-    return {
-      message: "This email address is already verified. You may sign in directly.",
-      alreadyVerified: true,
-      emailSent: false,
-    };
-  }
-
-  const { emailSent } = await issueEmailVerificationToken(user);
-
-  return {
-    message: emailSent
-      ? "A fresh verification link has been sent to your email address."
-      : "A verification token was created, but SMTP email delivery is not configured on this server.",
-    alreadyVerified: false,
-    emailSent,
-  };
+  await issueEmailVerificationToken(user);
+  return { message: genericMessage };
 }
 
 export async function loginUser(
@@ -604,13 +584,13 @@ export async function logoutSession(sessionId: string | undefined): Promise<void
 export async function requestPasswordReset(
   email: string,
   ipAddress: string
-): Promise<{ message: string; emailSent: boolean }> {
+): Promise<{ message: string }> {
   const genericMessage =
     "If an account exists with that email address, we have sent a password reset link.";
 
   const user = await User.findOne({ email });
   if (!user || !user.isActive) {
-    return { message: genericMessage, emailSent: false };
+    return { message: genericMessage };
   }
 
   await PasswordResetToken.updateMany(
@@ -629,7 +609,7 @@ export async function requestPasswordReset(
   });
 
   const resetUrl = `${env.primaryFrontendUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
-  const mailResult = await sendPasswordResetEmail({
+  await sendPasswordResetEmail({
     to: user.email,
     fullName: user.fullName,
     resetUrl,
@@ -648,7 +628,7 @@ export async function requestPasswordReset(
     sendEmailNotification: false,
   });
 
-  return { message: genericMessage, emailSent: mailResult.sent };
+  return { message: genericMessage };
 }
 
 export async function resetPasswordWithToken(

@@ -14,7 +14,9 @@ export interface IReadinessHistory extends Document {
     | "skill_assessment"
     | "manual_recalculate"
     | "roadmap_progress"
-    | "weights_updated";
+    | "weights_updated"
+    | "interview_completed"
+    | "simulation_completed";
   recordedAt: Date;
 }
 
@@ -46,6 +48,8 @@ const readinessHistorySchema = new Schema<IReadinessHistory>(
         "manual_recalculate",
         "roadmap_progress",
         "weights_updated",
+        "interview_completed",
+        "simulation_completed",
       ],
       required: true,
     },

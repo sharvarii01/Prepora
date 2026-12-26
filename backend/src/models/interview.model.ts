@@ -36,6 +36,7 @@ export interface IInterview extends Document {
   currentQuestionNumber: number;
   attemptedCount: number;
   skippedCount: number;
+  repeatedAnswerAttempts: Array<{ questionNumber: number; attemptedAt: Date }>;
   coveredConcepts: string[];
   difficultyProgression: IDifficultyStep[];
   startedAt: Date;
@@ -119,6 +120,15 @@ const interviewSchema = new Schema<IInterview>(
       type: Number,
       default: 0,
       min: 0,
+    },
+    repeatedAnswerAttempts: {
+      type: [
+        {
+          questionNumber: { type: Number, required: true },
+          attemptedAt: { type: Date, default: () => new Date() },
+        },
+      ],
+      default: [],
     },
     coveredConcepts: {
       type: [String],

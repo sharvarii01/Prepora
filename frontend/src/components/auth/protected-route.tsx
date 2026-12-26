@@ -16,7 +16,7 @@ export function ProtectedRoute({
   requiredAnyPermissions,
   children,
 }: ProtectedRouteProps) {
-  const { isAuthenticated, isLoading, hasPermission, hasAnyPermission } = useAuth();
+  const { user, isAuthenticated, isLoading, hasPermission, hasAnyPermission } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -42,10 +42,14 @@ export function ProtectedRoute({
       router.replace(`/login?next=${next}`);
       return;
     }
+    if (user?.isPasswordExpired && pathname !== "/security") {
+      router.replace("/security?expired=1");
+      return;
+    }
     if (!isAuthorized) {
       router.replace("/unauthorized");
     }
-  }, [isLoading, isAuthenticated, isAuthorized, pathname, router]);
+  }, [isLoading, isAuthenticated, isAuthorized, user?.isPasswordExpired, pathname, router]);
 
   if (isLoading || !isAuthenticated || !isAuthorized) {
     return (

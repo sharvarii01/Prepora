@@ -34,12 +34,18 @@ export class AIServiceError extends ApiError {
     );
   }
 
-  static rateLimited(retryAfterMs?: number): AIServiceError {
+  static rateLimited(retryAfterMs?: number, scope: "user" | "global" = "user"): AIServiceError {
+    const retrySeconds = retryAfterMs ? Math.max(1, Math.ceil(retryAfterMs / 1000)) : null;
+    const message = retrySeconds
+      ? scope === "global"
+        ? `Platform AI capacity limit reached. Please wait ${retrySeconds}s and try again.`
+        : `Your AI request limit was reached. Please wait ${retrySeconds}s and try again.`
+      : "AI service rate limit exceeded. Please wait a moment and try again.";
     return new AIServiceError(
       429,
-      "AI service rate limit exceeded. Please retry shortly.",
+      message,
       "AI_RATE_LIMITED",
-      retryAfterMs ? { retryAfterMs } : undefined
+      retryAfterMs ? { retryAfterMs, retrySeconds, scope } : { scope }
     );
   }
 

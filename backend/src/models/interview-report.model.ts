@@ -24,6 +24,7 @@ export interface IInterviewReport extends Document {
   totalQuestions: number;
   attemptedCount: number;
   skippedCount: number;
+  repeatedAnswerCount: number;
   durationUsedSeconds: number;
   dimensionAverages: IDimensionAverages;
   topicPerformance: ITopicPerformance[];
@@ -86,6 +87,7 @@ const interviewReportSchema = new Schema<IInterviewReport>(
     totalQuestions: { type: Number, required: true },
     attemptedCount: { type: Number, required: true },
     skippedCount: { type: Number, required: true },
+    repeatedAnswerCount: { type: Number, default: 0, min: 0 },
     durationUsedSeconds: { type: Number, required: true, min: 0 },
     dimensionAverages: { type: dimensionAveragesSchema, required: true },
     topicPerformance: { type: [topicPerformanceSchema], default: [] },

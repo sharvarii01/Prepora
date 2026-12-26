@@ -83,6 +83,8 @@ export async function generateCompanyQuestion(params: {
   coveredConcepts: string[];
   history: ConversationHistoryEntry[];
   shouldFollowUp: boolean;
+  followUpKind?: "deeper" | "foundational" | null;
+  userId?: string;
 }) {
   const prompt = buildCompanyQuestionPrompt(params);
   const result = await aiService.generateText(prompt, {
@@ -90,6 +92,7 @@ export async function generateCompanyQuestion(params: {
     temperature: 0.55,
     maxOutputTokens: 2000,
     responseMimeType: "application/json",
+    userId: params.userId,
   });
 
   const parsed = parseJson(result.text, companyQuestionSchema);
@@ -112,6 +115,7 @@ export async function evaluateCompanyAnswer(params: {
   questionText: string;
   expectedKeyPoints: string[];
   answerText: string;
+  userId?: string;
 }): Promise<IAnswerEvaluation> {
   const prompt = buildCompanyEvaluationPrompt(params);
   const result = await aiService.generateText(prompt, {
@@ -119,6 +123,7 @@ export async function evaluateCompanyAnswer(params: {
     temperature: 0.2,
     maxOutputTokens: 2200,
     responseMimeType: "application/json",
+    userId: params.userId,
   });
 
   const parsed = parseJson(result.text, companyEvalSchema);

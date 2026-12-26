@@ -18,6 +18,7 @@ export function buildCompanyQuestionPrompt(params: {
   coveredConcepts: string[];
   history: ConversationHistoryEntry[];
   shouldFollowUp: boolean;
+  followUpKind?: "deeper" | "foundational" | null;
 }): string {
   const roundLabel = ROUND_LABELS[params.roundType];
   const historyBlock =
@@ -59,7 +60,15 @@ Candidate context:
 - Question ${params.questionNumber} of ${params.totalQuestions}
 
 Round directive: ${roundGuidance[params.roundType]}
-${params.shouldFollowUp ? "Prefer a sharp contextual follow-up building on the candidate's previous response while avoiding repetition." : "Ask a fresh, distinct question covering a concept not yet listed below."}
+${
+  params.shouldFollowUp
+    ? params.followUpKind === "deeper"
+      ? "Ask a DEEPER contextual follow-up on the same topic probing edge cases, trade-offs, or internals while avoiding repetition."
+      : params.followUpKind === "foundational"
+        ? "Ask an EASIER foundational follow-up on the same topic to verify core fundamentals while avoiding repetition."
+        : "Prefer a sharp contextual follow-up building on the candidate's previous response while avoiding repetition."
+    : "Ask a fresh, distinct question covering a concept not yet listed below."
+}
 
 Already covered concepts (DO NOT repeat or ask semantically similar questions): ${params.coveredConcepts.length > 0 ? params.coveredConcepts.join(", ") : "None"}
 

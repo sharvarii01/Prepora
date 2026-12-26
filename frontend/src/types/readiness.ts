@@ -123,6 +123,8 @@ export interface LearningRoadmapData {
   targetRole: string;
   summary: string;
   items: RoadmapItem[];
+  isOutdated?: boolean;
+  outdatedReason?: string | null;
   generatedAt: string;
 }
 

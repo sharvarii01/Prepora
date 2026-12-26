@@ -115,6 +115,8 @@ export async function generateRoadmapWithAI(params: {
   skillBreakdown: string;
   missingSkills: string[];
   weakAreas: string[];
+  recentHistory?: string[];
+  completedItems?: string[];
 }): Promise<{ summary: string; items: IRoadmapItem[] }> {
   const prompt = buildLearningRoadmapPrompt(params);
   const result = await aiService.generateText(prompt, {

@@ -33,7 +33,7 @@ export async function verifyEmailAddress(token: string) {
 }
 
 export async function resendVerification(email: string) {
-  const { payload } = await apiRequest<{ alreadyVerified: boolean; emailSent: boolean }>(
+  const { payload } = await apiRequest<Record<string, never>>(
     "/auth/resend-verification",
     {
       method: "POST",
@@ -76,7 +76,7 @@ export async function logoutAccount() {
 }
 
 export async function forgotPasswordRequest(email: string) {
-  const { payload } = await apiRequest<{ emailSent: boolean }>("/auth/forgot-password", {
+  const { payload } = await apiRequest<Record<string, never>>("/auth/forgot-password", {
     method: "POST",
     body: { email },
   });

@@ -14,7 +14,9 @@ import {
   type InterviewDifficulty,
 } from "../models";
 import { ApiError } from "../utils/ApiError";
+import { isDuplicateQuestion, isRepeatedAnswer } from "../utils/text-similarity";
 import { aiService } from "./ai";
+import { recalculatePlacementReadiness } from "./readiness.service";
 import type { ConversationHistoryEntry } from "./ai/prompts/interview.prompts";
 import {
   computeNextDifficulty,
@@ -25,6 +27,38 @@ import {
 
 function pickNextDomain(domains: string[], questionNumber: number): string {
   return domains[(questionNumber - 1) % domains.length] ?? domains[0] ?? "DSA";
+}
+
+function countTrailingFollowUps(questions: IInterviewQuestion[]): number {
+  let count = 0;
+  for (let i = questions.length - 1; i >= 0; i--) {
+    if (questions[i].isFollowUp) count += 1;
+    else break;
+  }
+  return count;
+}
+
+async function generateUniqueAdaptiveQuestion(
+  params: Parameters<typeof generateAdaptiveQuestion>[0],
+  priorQuestions: Array<{ questionText: string; concept: string }>
+) {
+  const extraConcepts = [...params.coveredConcepts];
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const candidate = await generateAdaptiveQuestion({
+      ...params,
+      coveredConcepts: extraConcepts,
+    });
+    if (!isDuplicateQuestion(candidate.questionText, candidate.concept, priorQuestions)) {
+      return candidate;
+    }
+    if (!extraConcepts.includes(candidate.concept)) {
+      extraConcepts.push(candidate.concept);
+    }
+  }
+  throw ApiError.serviceUnavailable(
+    "Unable to generate a unique non-duplicate question right now. Please retry.",
+    "DUPLICATE_QUESTION_GENERATED"
+  );
 }
 
 function serializeInterview(interview: IInterview) {
@@ -295,6 +329,7 @@ async function finalizeAndGenerateReport(
     totalQuestions: interview.totalQuestions,
     attemptedCount: data.attemptedCount,
     skippedCount: data.skippedCount,
+    repeatedAnswerCount: interview.repeatedAnswerAttempts?.length ?? 0,
     durationUsedSeconds: data.durationUsedSeconds,
     dimensionAverages: data.dimensionAverages,
     topicPerformance: data.topicPerformance,
@@ -306,6 +341,13 @@ async function finalizeAndGenerateReport(
     recommendations: data.narrative.recommendations,
     generatedAt: data.now,
   });
+
+  // M4: Refresh placement readiness best-effort without failing the interview report
+  try {
+    await recalculatePlacementReadiness(String(interview.userId), "interview_completed");
+  } catch (err) {
+    console.error("[READINESS] Post-interview recalculation failed:", err);
+  }
 
   return report;
 }
@@ -485,6 +527,22 @@ export async function submitInterviewAnswer(params: {
     );
   }
 
+  // M1: Reject repeated answers before calling AI; record attempt & leave question pending
+  const [priorAnswers, priorQuestions] = await Promise.all([
+    InterviewAnswer.find({ interviewId: interview._id, isSkipped: false }).select("answerText").lean(),
+    InterviewQuestion.find({ interviewId: interview._id }).sort({ questionNumber: 1 }),
+  ]);
+  if (isRepeatedAnswer(params.answerText, priorAnswers.map((a) => a.answerText))) {
+    await Interview.updateOne(
+      { _id: interview._id },
+      { $push: { repeatedAnswerAttempts: { questionNumber: question.questionNumber, attemptedAt: new Date() } } }
+    );
+    throw ApiError.conflict(
+      "Your answer repeats an earlier response in this session. Please provide a new, specific answer for this question.",
+      "REPEATED_ANSWER"
+    );
+  }
+
   // 1. Do ALL AI calls (evaluation + next question OR report narrative) BEFORE persisting any DB changes
   const evaluation: IAnswerEvaluation = await evaluateCandidateAnswer({
     domain: question.domain,
@@ -493,6 +551,7 @@ export async function submitInterviewAnswer(params: {
     questionText: question.questionText,
     expectedKeyPoints: question.expectedKeyPoints,
     answerText: params.answerText,
+    userId: params.userId,
   });
 
   const isFinalQuestion = question.questionNumber >= interview.totalQuestions;
@@ -511,22 +570,34 @@ export async function submitInterviewAnswer(params: {
       isSkipped: false,
       overallScore: evaluation.overallScore,
     });
-    const shouldFollowUp =
-      evaluation.overallScore >= 40 && evaluation.overallScore < 85 && !question.isFollowUp;
+    // M3: Deeper follow-up on 80+, easier foundational follow-up on <50, capped at 2 consecutive
+    const trailingFollowUps = countTrailingFollowUps(priorQuestions);
+    const wantsFollowUp = evaluation.overallScore >= 80 || evaluation.overallScore < 50;
+    const shouldFollowUp = wantsFollowUp && trailingFollowUps < 2;
+    const followUpKind: "deeper" | "foundational" | null = shouldFollowUp
+      ? evaluation.overallScore >= 80
+        ? "deeper"
+        : "foundational"
+      : null;
     const targetDomain = shouldFollowUp
       ? question.domain
       : pickNextDomain(interview.domains, nextNumber);
 
-    generatedNext = await generateAdaptiveQuestion({
-      domains: interview.domains,
-      targetDomain,
-      targetDifficulty: evaluation.recommendedNextDifficulty,
-      questionNumber: nextNumber,
-      totalQuestions: interview.totalQuestions,
-      coveredConcepts: interview.coveredConcepts,
-      history,
-      shouldFollowUp,
-    });
+    generatedNext = await generateUniqueAdaptiveQuestion(
+      {
+        domains: interview.domains,
+        targetDomain,
+        targetDifficulty: evaluation.recommendedNextDifficulty,
+        questionNumber: nextNumber,
+        totalQuestions: interview.totalQuestions,
+        coveredConcepts: interview.coveredConcepts,
+        history,
+        shouldFollowUp,
+        followUpKind,
+        userId: params.userId,
+      },
+      priorQuestions.map((q) => ({ questionText: q.questionText, concept: q.concept }))
+    );
   } else {
     precomputedReport = await computeInterviewReportData(interview, {
       questionId: question._id as mongoose.Types.ObjectId,

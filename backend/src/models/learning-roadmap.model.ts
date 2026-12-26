@@ -29,6 +29,9 @@ export interface ILearningRoadmap extends Document {
   targetRole: string;
   summary: string;
   items: IRoadmapItem[];
+  weakAreasSnapshot: string[];
+  isOutdated: boolean;
+  outdatedReason: string | null;
   isActive: boolean;
   generatedAt: Date;
 }
@@ -54,6 +57,9 @@ const learningRoadmapSchema = new Schema<ILearningRoadmap>(
     targetRole: { type: String, required: true, maxlength: 80 },
     summary: { type: String, required: true, maxlength: 1200 },
     items: { type: [roadmapItemSchema], default: [] },
+    weakAreasSnapshot: { type: [String], default: [] },
+    isOutdated: { type: Boolean, default: false },
+    outdatedReason: { type: String, default: null },
     isActive: { type: Boolean, default: true, index: true },
     generatedAt: { type: Date, default: () => new Date() },
   },

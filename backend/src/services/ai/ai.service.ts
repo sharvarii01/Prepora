@@ -34,22 +34,40 @@ interface GroqResponsePayload {
 }
 
 class SlidingWindowRateLimiter {
-  private timestamps: number[] = [];
+  private readonly buckets = new Map<string, number[]>();
+  private globalTimestamps: number[] = [];
   private readonly windowMs = 60_000;
 
-  constructor(private readonly maxRequests: number) {}
+  constructor(
+    private readonly maxPerUser: number,
+    private readonly globalCeiling: number
+  ) {}
 
-  consume(): void {
+  consume(userKey = "system"): void {
     const now = Date.now();
-    this.timestamps = this.timestamps.filter((ts) => now - ts < this.windowMs);
 
-    if (this.timestamps.length >= this.maxRequests) {
-      const oldest = this.timestamps[0] ?? now;
+    // Check higher global ceiling first
+    this.globalTimestamps = this.globalTimestamps.filter((ts) => now - ts < this.windowMs);
+    if (this.globalTimestamps.length >= this.globalCeiling) {
+      const oldest = this.globalTimestamps[0] ?? now;
       const retryAfterMs = Math.max(1000, this.windowMs - (now - oldest));
-      throw AIServiceError.rateLimited(retryAfterMs);
+      throw AIServiceError.rateLimited(retryAfterMs, "global");
     }
 
-    this.timestamps.push(now);
+    // Enforce per-user sliding window
+    const userTimestamps = (this.buckets.get(userKey) ?? []).filter(
+      (ts) => now - ts < this.windowMs
+    );
+    if (userTimestamps.length >= this.maxPerUser) {
+      const oldest = userTimestamps[0] ?? now;
+      const retryAfterMs = Math.max(1000, this.windowMs - (now - oldest));
+      this.buckets.set(userKey, userTimestamps);
+      throw AIServiceError.rateLimited(retryAfterMs, "user");
+    }
+
+    userTimestamps.push(now);
+    this.buckets.set(userKey, userTimestamps);
+    this.globalTimestamps.push(now);
   }
 }
 
@@ -63,7 +81,8 @@ export class AIService {
 
   constructor(config: AIServiceConfig = aiConfig) {
     this.config = config;
-    this.rateLimiter = new SlidingWindowRateLimiter(config.maxRequestsPerMinute);
+    const globalMax = config.globalMaxRequestsPerMinute ?? config.maxRequestsPerMinute * 5;
+    this.rateLimiter = new SlidingWindowRateLimiter(config.maxRequestsPerMinute, globalMax);
   }
 
   public getStatus(): {
@@ -88,7 +107,7 @@ export class AIService {
       throw AIServiceError.notConfigured(this.config.provider);
     }
 
-    this.rateLimiter.consume();
+    this.rateLimiter.consume(options.userId ?? "system");
 
     const model = options.model ?? this.config.model;
     const timeoutMs = options.timeoutMs ?? this.config.timeoutMs;

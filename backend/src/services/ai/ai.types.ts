@@ -7,6 +7,7 @@ export interface AIServiceConfig {
   timeoutMs: number;
   maxRetries: number;
   maxRequestsPerMinute: number;
+  globalMaxRequestsPerMinute?: number;
   baseUrl: string;
 }
 
@@ -17,6 +18,7 @@ export interface AIGenerationOptions {
   timeoutMs?: number;
   systemInstruction?: string;
   responseMimeType?: "text/plain" | "application/json";
+  userId?: string;
 }
 
 export interface AIGenerationResult {

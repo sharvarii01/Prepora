@@ -34,8 +34,8 @@ const envSchema = z.object({
   SESSION_MAX_CONCURRENT: z.coerce.number().int().min(1).max(20).default(5),
   SESSION_INACTIVITY_HOURS: z.coerce.number().int().min(1).max(720).default(72),
   PASSWORD_HISTORY_COUNT: z.coerce.number().int().min(0).max(24).default(5),
-  // 0 disables periodic password expiration (do not force arbitrary frequent changes)
-  PASSWORD_EXPIRY_DAYS: z.coerce.number().int().min(0).max(365).default(0),
+  // M8: Default password expiry policy (90 days; set 0 to disable)
+  PASSWORD_EXPIRY_DAYS: z.coerce.number().int().min(0).max(365).default(90),
   COOKIE_DOMAIN: optionalString,
 
   // AI Service Configuration (Groq default, Google Gemini optional — server-side only)
@@ -46,6 +46,8 @@ const envSchema = z.object({
   GEMINI_MODEL: z.string().trim().default("gemini-2.0-flash"),
   GEMINI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
   AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
+  AI_USER_MAX_REQUESTS_PER_MINUTE: z.coerce.number().int().min(1).max(300).default(20),
+  AI_GLOBAL_MAX_REQUESTS_PER_MINUTE: z.coerce.number().int().min(1).max(2000).default(120),
 
   // Nodemailer SMTP configuration
   EMAIL_HOST: optionalString,

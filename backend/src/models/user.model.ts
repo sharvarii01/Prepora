@@ -1,4 +1,5 @@
 import mongoose, { type Document, Schema } from "mongoose";
+import { env } from "../config/env";
 
 export type UserRole = "student" | "mentor" | "administrator" | (string & {});
 
@@ -119,10 +120,22 @@ userSchema.index({ role: 1 });
 userSchema.index({ roleId: 1 });
 userSchema.index({ lockUntil: 1 });
 
+export function getEffectivePasswordExpiry(user: IUser): Date | null {
+  if (user.passwordExpiresAt) return user.passwordExpiresAt;
+  if (env.PASSWORD_EXPIRY_DAYS <= 0) return null;
+  const base = user.passwordChangedAt ?? user.createdAt;
+  if (!base) return null;
+  return new Date(base.getTime() + env.PASSWORD_EXPIRY_DAYS * 86_400_000);
+}
+
+export function isUserPasswordExpired(user: IUser): boolean {
+  const effective = getEffectivePasswordExpiry(user);
+  return Boolean(effective && effective.getTime() <= Date.now());
+}
+
 export function toSafeUser(user: IUser): SafeUserDTO {
-  const isPasswordExpired = Boolean(
-    user.passwordExpiresAt && user.passwordExpiresAt.getTime() <= Date.now()
-  );
+  const effectiveExpiry = getEffectivePasswordExpiry(user);
+  const isPasswordExpired = Boolean(effectiveExpiry && effectiveExpiry.getTime() <= Date.now());
 
   return {
     id: String(user._id),
@@ -132,7 +145,7 @@ export function toSafeUser(user: IUser): SafeUserDTO {
     isEmailVerified: user.isEmailVerified,
     emailVerifiedAt: user.emailVerifiedAt ? user.emailVerifiedAt.toISOString() : null,
     passwordChangedAt: user.passwordChangedAt.toISOString(),
-    passwordExpiresAt: user.passwordExpiresAt ? user.passwordExpiresAt.toISOString() : null,
+    passwordExpiresAt: effectiveExpiry ? effectiveExpiry.toISOString() : null,
     isPasswordExpired,
     lastLoginAt: user.lastLoginAt ? user.lastLoginAt.toISOString() : null,
     isActive: user.isActive,

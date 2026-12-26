@@ -24,6 +24,7 @@ export function buildNextQuestionPrompt(params: {
   coveredConcepts: string[];
   history: ConversationHistoryEntry[];
   shouldFollowUp: boolean;
+  followUpKind?: "deeper" | "foundational" | null;
 }): string {
   const historyBlock =
     params.history.length === 0
@@ -39,7 +40,11 @@ export function buildNextQuestionPrompt(params: {
           .join("\n\n");
 
   const previousMode = params.shouldFollowUp
-    ? "Prefer a contextual follow-up that deepens or tests a gap from the candidate's previous answer, while staying technically distinct and non-repetitive."
+    ? params.followUpKind === "deeper"
+      ? "Ask a DEEPER contextual follow-up on the same topic to probe edge cases, internals, or optimization, while staying technically distinct and non-repetitive."
+      : params.followUpKind === "foundational"
+        ? "Ask an EASIER foundational follow-up on the same topic to check core understanding before advancing, while staying non-repetitive."
+        : "Prefer a contextual follow-up that deepens or tests a gap from the candidate's previous answer, while staying technically distinct and non-repetitive."
     : "Ask a fresh, distinct technical question in the target domain covering a concept NOT yet listed in covered concepts.";
 
   return `Generate question #${params.questionNumber} of ${params.totalQuestions} for a technical placement interview.

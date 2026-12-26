@@ -9,7 +9,8 @@ export const aiConfig: AIServiceConfig =
         model: env.GEMINI_MODEL,
         timeoutMs: env.GEMINI_TIMEOUT_MS,
         maxRetries: 2,
-        maxRequestsPerMinute: 30,
+        maxRequestsPerMinute: env.AI_USER_MAX_REQUESTS_PER_MINUTE,
+        globalMaxRequestsPerMinute: env.AI_GLOBAL_MAX_REQUESTS_PER_MINUTE,
         baseUrl: "https://generativelanguage.googleapis.com/v1beta",
       }
     : {
@@ -18,7 +19,8 @@ export const aiConfig: AIServiceConfig =
         model: env.GROQ_MODEL,
         timeoutMs: env.AI_TIMEOUT_MS,
         maxRetries: 2,
-        maxRequestsPerMinute: 30,
+        maxRequestsPerMinute: env.AI_USER_MAX_REQUESTS_PER_MINUTE,
+        globalMaxRequestsPerMinute: env.AI_GLOBAL_MAX_REQUESTS_PER_MINUTE,
         baseUrl: "https://api.groq.com/openai/v1",
       };
 

@@ -106,7 +106,7 @@ describe("Batch 1 Critical Fixes (C1-C5)", () => {
   before(async () => {
     const uri = process.env.MONGODB_URI;
     assert.ok(uri, "MONGODB_URI must be set in backend/.env");
-    await mongoose.connect(uri, { dbName: "prepora_test", serverSelectionTimeoutMS: 10000 });
+    await mongoose.connect(uri, { dbName: "prepora_test_b1", serverSelectionTimeoutMS: 10000 });
     await mongoose.connection.db!.dropDatabase();
     await seedRbacDefaults();
     await seedCompanyProfiles();

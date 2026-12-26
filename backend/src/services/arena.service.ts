@@ -275,7 +275,68 @@ export async function generateChallenge(params: {
   return serializeChallenge(challenge);
 }
 
+let isGeneratingPeriodPool = false;
+
+/**
+ * M6: Ensures one AI-generated daily and one weekly challenge exist per category
+ * for the current period. Runs in the background, sequentially (one category at
+ * a time) to respect AI rate limits, protected by an in-process mutex and a
+ * MongoDB partial unique index. Never blocks the arena page response.
+ */
+export function ensurePeriodChallengesInBackground(): void {
+  if (isGeneratingPeriodPool) return;
+  if (!aiService.getStatus().configured) return;
+
+  isGeneratingPeriodPool = true;
+  void (async () => {
+    try {
+      const now = new Date();
+      const targets: Array<{ cadence: "daily" | "weekly"; periodKey: string }> = [
+        { cadence: "daily", periodKey: getDayKey(now) },
+        { cadence: "weekly", periodKey: getIsoWeekKey(now) },
+      ];
+
+      for (const target of targets) {
+        for (const category of CHALLENGE_CATEGORIES) {
+          const exists = await Challenge.exists({
+            cadence: target.cadence,
+            periodKey: target.periodKey,
+            category,
+            createdByType: "ai",
+            isActive: true,
+          });
+          if (exists) continue;
+
+          try {
+            await generateChallenge({
+              category,
+              cadence: target.cadence,
+              difficulty: target.cadence === "daily" ? "intermediate" : "advanced",
+              createdByType: "ai",
+              createdByUserId: null,
+            });
+          } catch (err) {
+            const isDup =
+              typeof err === "object" && err !== null && (err as { code?: number }).code === 11000;
+            if (isDup) continue;
+            // Stop this pass on AI errors (e.g. rate limit); a later arena load will retry
+            console.warn(
+              `[ARENA] Background generation paused at ${target.cadence}/${category}:`,
+              err instanceof Error ? err.message : err
+            );
+            return;
+          }
+        }
+      }
+    } finally {
+      isGeneratingPeriodPool = false;
+    }
+  })();
+}
+
 export async function getArenaOverview(userId: string) {
+  // Non-blocking auto-generation so students always receive daily & weekly challenges
+  ensurePeriodChallengesInBackground();
   const streak = await getOrCreateStreak(userId);
   const now = new Date();
   const [activeDaily, activeWeekly, mySubs, globalRank, unlockedCount, totalBadges] =

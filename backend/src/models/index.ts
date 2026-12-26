@@ -1,4 +1,12 @@
-export { User, toSafeUser, type IUser, type SafeUserDTO, type UserRole } from "./user.model";
+export {
+  User,
+  toSafeUser,
+  getEffectivePasswordExpiry,
+  isUserPasswordExpired,
+  type IUser,
+  type SafeUserDTO,
+  type UserRole,
+} from "./user.model";
 export { Session, type ISession } from "./session.model";
 export {
   LoginActivity,
