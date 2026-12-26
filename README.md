@@ -3,11 +3,32 @@
 **AI-Powered Interview & Placement Preparation Platform**  
 *Prepare. Perform. Progress.*
 
-PREPORA is a career preparation platform built to help students and professionals prepare for technical interviews, evaluate skills, simulate company-specific recruitment processes, and improve placement readiness across three planned user roles: **Student**, **Mentor**, and **Administrator**.
+PREPORA is a full-stack career preparation platform that helps students and professionals practice adaptive technical interviews, simulate company-specific recruitment rounds, measure placement readiness from real resumes and interview data, and compete in AI-evaluated peer challenges — across three role-based workspaces: **Student**, **Mentor**, and **Administrator**.
 
-> **Current Phase — Foundation + Task 5: Enterprise Authentication**  
-> Completed: Monorepo foundation, shadcn/ui design system, live health check, and **Enterprise Authentication & Session Management**.  
-> Deferred to upcoming phases: Role-Based Access Control (Task 6), Adaptive AI Interview Engine, AI Placement Readiness Engine, AI Recruiter Simulator, and Peer Challenge Arena.
+> **Status: All 6 Core Modules Completed**  
+> Built on one unified Next.js + Express + MongoDB + shadcn/ui architecture with live AI integration (**Groq** by default, optional **Google Gemini**), HTTP-only cookie authentication, and server-enforced RBAC.
+
+---
+
+## Completed Modules
+
+| Module | Status | Key Capabilities |
+| --- | --- | --- |
+| **Task 1 — Adaptive AI Interview Engine** | Completed | Dynamic question generation across 9 technical domains (`Java`, `Python`, `JavaScript`, `React`, `SQL`, `DSA`, `DBMS`, `Operating Systems`, `Computer Networks`), real-time difficulty adaptation, 5-dimension evaluation, skip handling, and comprehensive post-interview reports. |
+| **Task 2 — AI Placement Readiness Engine** | Completed | In-memory PDF resume upload (`multer` + `pdf-parse`, 5 MB limit) & AI extraction, skill assessments, admin-configurable deterministic weighted scoring (`0–100`), candidate classification (`Placement Ready`, `Needs Improvement`, `Requires Strong Preparation`, plus `High Potential`), personalized learning roadmaps, progress tracking, and historical trends. |
+| **Task 3 — AI Recruiter Simulator** | Completed | 8 configurable company simulation profiles (`Google`, `Amazon`, `Microsoft`, `TCS`, `Infosys`, `Wipro`, `Accenture`, `Startups`), 8 target roles, 6 interview rounds (`Technical`, `DSA & Coding`, `System Design`, `Project Discussion`, `HR`, `Managerial`), session history, retries, and company-aligned AI feedback. Reuses Task 1 models and adaptive difficulty logic. |
+| **Task 4 — Peer Challenge Arena** | Completed | 6 challenge categories (`HR`, `Technical`, `Aptitude`, `Domain-Specific`, `DSA`, `Communication Skills`), daily/weekly/custom AI-generated challenges, duplicate-submission prevention, live AI evaluation, server-side XP & level curve, streaks, 8 seeded achievement badges, global/weekly/monthly/category leaderboards, and ranking history. |
+| **Task 5 — Enterprise Authentication** | Completed | Registration with live password strength meter, Nodemailer email verification, HTTP-only `prepora_access` & rotating `prepora_refresh` cookies, double-submit CSRF protection, forgot/reset password, account lockout & rate limiting, device-tracked sessions, login history, password history, and security alerts. |
+| **Task 6 — Role-Based Access Control (RBAC)** | Completed | 31 granular permissions, 3 seeded system roles (`student`, `mentor`, `administrator`), extensible role/permission management, mentor-student assignment scoping, protected frontend routes, dynamic UI permissions, and administrative audit logging. |
+
+---
+
+## Tech Stack
+
+- **Frontend:** Next.js `15` (App Router), React `19`, TypeScript, Tailwind CSS, **shadcn/ui** (29 Radix UI primitives), Lucide React, Recharts (`ChartContainer`), Framer Motion
+- **Backend:** Node.js (`>=20`), Express.js, TypeScript, Zod validation, Helmet, CORS, Multer, `pdf-parse`, Nodemailer, `bcryptjs`, JWT
+- **Database:** MongoDB & Mongoose ODM (**35 models** across auth, RBAC, interviews, recruiter simulations, readiness, and arena)
+- **AI Layer:** Server-side dual-provider service supporting **Groq** (`openai/gpt-oss-120b` default) and **Google Gemini** (`gemini-2.0-flash`), with timeout handling and strict Zod response parsing
 
 ---
 
@@ -15,52 +36,62 @@ PREPORA is a career preparation platform built to help students and professional
 
 ```text
 PREPORA/
-├── frontend/                  # Next.js (App Router) + TypeScript + Tailwind + shadcn/ui
+├── frontend/                        # Next.js (App Router) on port 4000
 │   ├── src/
 │   │   ├── app/
-│   │   │   ├── register/      # Registration with live password strength indicator
-│   │   │   ├── login/         # Sign-in with lockout & unverified email handling
-│   │   │   ├── verify-email/  # Token verification & resend flow
-│   │   │   ├── forgot-password/
-│   │   │   ├── reset-password/
-│   │   │   ├── security/      # Protected Account Security hub (Password, Sessions, History, Alerts)
-│   │   │   ├── sessions/      # Protected Active Sessions page
-│   │   │   ├── login-history/ # Protected Login History page
-│   │   │   ├── design-system/ # Interactive shadcn/ui & design token showcase
-│   │   │   └── page.tsx       # Foundation overview & live backend status
+│   │   │   ├── page.tsx             # Platform overview & live backend health status
+│   │   │   ├── design-system/       # Interactive shadcn/ui & design token showcase
+│   │   │   ├── register/            # Registration with live password strength meter
+│   │   │   ├── login/               # Sign-in with lockout & verification handling
+│   │   │   ├── verify-email/        # Email token verification & resend flow
+│   │   │   ├── forgot-password/     # Password reset request flow
+│   │   │   ├── reset-password/      # Tokenized password reset flow
+│   │   │   ├── security/            # Account security hub (Password, Sessions, History, Alerts)
+│   │   │   ├── sessions/            # Active sessions management
+│   │   │   ├── login-history/       # Paginated login audit trail
+│   │   │   ├── unauthorized/        # RBAC access-denied screen
+│   │   │   ├── dashboard/           # Student dashboard (permission-driven cards & mentors)
+│   │   │   ├── mentor/              # Mentor dashboard & assigned students overview
+│   │   │   ├── admin/               # Admin RBAC, users, mentors, audit logs & readiness weights
+│   │   │   ├── interviews/          # Adaptive AI Interview Studio & [interviewId] workspace
+│   │   │   ├── recruiter/           # AI Recruiter Simulator, history/ & [sessionId] workspace
+│   │   │   ├── readiness/           # Placement Readiness Engine (Resume, Skills, Score, Roadmap, History)
+│   │   │   └── challenges/          # Peer Challenge Arena, [challengeId], leaderboard/ & achievements/
 │   │   ├── components/
-│   │   │   ├── auth/          # AuthCardShell, PasswordStrengthMeter, ProtectedRoute, security panels
-│   │   │   ├── ui/            # shadcn/ui primitives (Radix UI + Tailwind CSS variables)
-│   │   │   ├── shared/        # Reusable PREPORA primitives (AppButton, StatCard, etc.)
-│   │   │   ├── layout/        # AppShell, SiteHeader (auth-aware + mobile Sheet), SiteFooter
-│   │   │   └── common/        # BrandLogo, ThemeToggle, SystemHealthPanel, views
-│   │   ├── context/           # ThemeProvider, AppProviders, AuthProvider
-│   │   ├── hooks/             # useBackendHealth, useIsMobile
-│   │   ├── services/          # api.ts (credentials + CSRF header), auth.service.ts, health.service.ts
-│   │   ├── lib/               # cn(), password-policy.ts, formatters, public env helper
-│   │   ├── types/             # Shared frontend TypeScript interfaces
-│   │   ├── constants/         # Brand metadata, navigation, roadmap
-│   │   └── styles/            # Global CSS & semantic HSL design tokens
+│   │   │   ├── ui/                  # 29 shadcn/ui components
+│   │   │   ├── shared/              # Reusable PREPORA primitives (AppButton, StatCard, PageHeader, etc.)
+│   │   │   ├── layout/              # AppShell, SiteHeader (RBAC-aware + mobile Sheet), SiteFooter
+│   │   │   ├── auth/                # ProtectedRoute, AuthCardShell, PasswordStrengthMeter, security panels
+│   │   │   ├── admin/               # ReadinessConfigPanel & admin widgets
+│   │   │   └── common/              # BrandLogo, ThemeToggle, SystemHealthPanel
+│   │   ├── context/                 # ThemeProvider, AppProviders, AuthProvider
+│   │   ├── hooks/                   # Custom hooks (useBackendHealth, useIsMobile)
+│   │   ├── services/                # api.ts (cookies, CSRF, single-flight refresh) & domain services
+│   │   ├── lib/                     # Utilities, password policy, formatters, public env helper
+│   │   ├── types/                   # Shared TypeScript interfaces
+│   │   ├── constants/               # Brand metadata, navigation, module registry
+│   │   └── styles/                  # Global CSS & HSL design tokens (light/dark)
 │   ├── .env.example
 │   └── package.json
 │
-├── backend/                   # Node.js + Express.js + TypeScript + Mongoose
+├── backend/                         # Express.js + TypeScript + Mongoose on port 4001
 │   ├── src/
-│   │   ├── config/            # env.ts (Zod + security policies), cors.ts, database.ts
-│   │   ├── controllers/       # auth.controller.ts, health.controller.ts
-│   │   ├── middleware/        # auth.middleware.ts, rateLimiters.ts, errorHandler.ts, requestLogger.ts
-│   │   ├── models/            # User, Session, LoginActivity, SecurityAlert, EmailVerificationToken, PasswordResetToken, PasswordHistory
-│   │   ├── routes/            # auth.routes.ts, health.routes.ts, index.ts
-│   │   ├── services/          # auth.service.ts, security.service.ts, email.service.ts, health.service.ts, ai/
-│   │   ├── validators/        # auth.validator.ts, common.validator.ts
-│   │   ├── utils/             # crypto.ts, jwt.ts, cookies.ts, device.ts, ApiError.ts, ApiResponse.ts
+│   │   ├── config/                  # env.ts (Zod), cors.ts, database.ts, permissions.ts, recruiter-profiles.ts, achievements.ts
+│   │   ├── controllers/             # auth, rbac, dashboard, interview, readiness, recruiter, arena, health
+│   │   ├── middleware/              # auth.middleware.ts, rbac.middleware.ts, rateLimiters.ts, validateRequest.ts, errorHandler.ts
+│   │   ├── models/                  # 35 Mongoose models exported from models/index.ts
+│   │   ├── routes/                  # Modular routers mounted under /api/v1
+│   │   ├── services/                # Business logic, scoring engines, seeders, email, and ai/ provider layer
+│   │   ├── scripts/                 # promote-admin.ts CLI utility
+│   │   ├── validators/              # Zod request validation schemas
+│   │   ├── utils/                   # crypto, jwt, cookies, device parsing, ApiError, ApiResponse, asyncHandler
 │   │   ├── app.ts
-│   │   └── server.ts
+│   │   └── server.ts                # Connects MongoDB, seeds RBAC/recruiter profiles/achievements, starts API
 │   ├── .env.example
 │   └── package.json
 │
 ├── scripts/
-│   └── dev.mjs                # Starts backend (4001) and frontend (4000) concurrently
+│   └── dev.mjs                      # Runs backend (4001) and frontend (4000) concurrently
 ├── .gitignore
 ├── package.json
 └── README.md
@@ -68,8 +99,16 @@ PREPORA/
 
 ---
 
-## Enterprise Authentication API (`/api/v1/auth`)
+## API Overview (`/api/v1`)
 
+All protected mutation routes require HTTP-only session cookies and the `X-CSRF-Token` double-submit header.
+
+### Health — `/api/v1/health`
+| Method | Endpoint | Access | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/` | Public | Service status, uptime, and live MongoDB connectivity state |
+
+### Enterprise Authentication — `/api/v1/auth`
 | Method | Endpoint | Access | Purpose |
 | --- | --- | --- | --- |
 | `GET` | `/csrf` | Public | Issues `prepora_csrf` cookie for double-submit CSRF protection |
@@ -79,22 +118,103 @@ PREPORA/
 | `POST` | `/login` | Public (rate limited) | Authenticates user, enforces lockout & verification, sets HTTP-only cookies |
 | `POST` | `/refresh` | Cookie + CSRF | Rotates refresh token and issues new access token |
 | `POST` | `/logout` | Cookie + CSRF | Revokes server-side session and clears auth cookies |
-| `POST` | `/forgot-password` | Public (rate limited) | Issues hashed time-limited reset token (enumeration-safe) |
-| `POST` | `/reset-password` | Public (rate limited) | Resets password, checks history, revokes all active sessions |
+| `POST` | `/forgot-password` | Public (rate limited) | Sends hashed time-limited reset token (enumeration-safe) |
+| `POST` | `/reset-password` | Public (rate limited) | Resets password, checks password history, revokes all active sessions |
 | `POST` | `/change-password` | Auth + Verified + CSRF | Verifies current password, updates history, optionally revokes other sessions |
 | `GET` | `/me` | Auth | Returns sanitized user profile & current session ID |
-| `GET` | `/sessions` | Auth | Lists active non-revoked sessions with device details |
+| `GET` | `/sessions` | Auth | Lists active non-revoked sessions with device metadata |
 | `DELETE` | `/sessions/others` | Auth + CSRF | Terminates all active sessions except current |
 | `DELETE` | `/sessions/:sessionId` | Auth + CSRF | Terminates a specific session immediately |
-| `GET` | `/login-history` | Auth | Paginated login activity audit trail |
+| `GET` | `/login-history` | Auth | Paginated login activity trail |
 | `GET` | `/security-alerts` | Auth | Paginated security alerts with unread count |
 | `PATCH` | `/security-alerts/:alertId/read` | Auth + CSRF | Marks a security alert as read |
+
+### RBAC & Role Dashboards — `/api/v1/rbac` & `/api/v1/dashboards`
+| Method | Endpoint | Access | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/rbac/permissions/me` | Auth | Returns resolved permissions for the signed-in user |
+| `GET` | `/rbac/permissions` | `permission:read` | Lists permission catalog |
+| `GET` / `POST` | `/rbac/roles` | `role:read` / `role:manage` | Lists roles or creates custom roles |
+| `PATCH` | `/rbac/roles/:roleId/permissions` | `permission:manage` | Syncs permissions assigned to a role |
+| `GET` | `/rbac/users` | `user:read` | Lists users with pagination and filtering |
+| `PATCH` | `/rbac/users/:userId/role` | `role:manage` | Assigns/updates user role (audited) |
+| `PATCH` | `/rbac/users/:userId/status` | `user:manage_status` | Activates or deactivates an account |
+| `DELETE` | `/rbac/users/:userId` | `user:delete` | Deletes a user account |
+| `GET` | `/rbac/mentors` | `mentor:assign` or `user:read` | Lists mentors |
+| `GET` / `POST` / `DELETE` | `/rbac/mentor-assignments` (`/:assignmentId`) | `mentor:assign` | Manages mentor-student pairings |
+| `GET` | `/rbac/audit-logs` | `audit:read` | Queries administrative audit logs |
+| `GET` | `/dashboards/student` | `dashboard:student` | Student dashboard payload & assigned mentors |
+| `GET` | `/dashboards/mentor` | `dashboard:mentor` | Mentor dashboard & assigned students |
+| `GET` | `/dashboards/mentor/students/:studentId` | `mentor:students:read` (+ scoped) | Assigned student detail view |
+| `GET` | `/dashboards/admin` | `dashboard:admin` | Admin platform overview & stats |
+
+### Adaptive AI Interview Engine — `/api/v1/interviews`
+| Method | Endpoint | Access | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/status` | Auth | Active AI provider/model readiness status |
+| `GET` | `/` | `interview:read` | Lists user's interview sessions |
+| `POST` | `/` | `interview:create` + CSRF | Initializes adaptive interview & generates first question |
+| `GET` | `/:interviewId` | `interview:read` | Fetches interview questions, answers, progress & report |
+| `POST` | `/:interviewId/answer` | `interview:create` + CSRF | Evaluates answer via AI, adjusts difficulty, generates next question |
+| `POST` | `/:interviewId/skip` | `interview:create` + CSRF | Skips current question and advances session |
+| `POST` | `/:interviewId/end` | `interview:create` + CSRF | Finalizes session and generates comprehensive interview report |
+
+### AI Placement Readiness Engine — `/api/v1/readiness`
+| Method | Endpoint | Access | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/dashboard` | `readiness:track` | Returns readiness score, classification, skills, resume, roadmap & history |
+| `POST` | `/resume` | `resume:upload` + CSRF | Uploads PDF resume (`multipart/form-data`, max 5 MB), extracts & analyzes via AI |
+| `POST` | `/skills/assess` | `readiness:track` + CSRF | Submits skill self-assessment & triggers weighted recalculation |
+| `POST` | `/recalculate` | `readiness:track` + CSRF | Recalculates deterministic readiness score & snapshots history |
+| `POST` | `/roadmap` | `readiness:track` + CSRF | Generates personalized learning roadmap via AI |
+| `PATCH` | `/roadmap/:roadmapId/items/:itemId` | `readiness:track` + CSRF | Marks roadmap recommendation items complete/incomplete |
+| `GET` / `PATCH` | `/config` | Auth / `platform:manage` + CSRF | Views or updates configurable scoring weights & classification thresholds |
+
+### AI Recruiter Simulator — `/api/v1/recruiter`
+| Method | Endpoint | Access | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/companies` | `simulation:access` | Lists 8 seeded company profiles, target roles & interview rounds |
+| `GET` | `/sessions` | `simulation:access` | Lists user's company simulation history |
+| `POST` | `/sessions` | `simulation:access` + CSRF | Starts a configured company-specific simulation session |
+| `GET` | `/sessions/:sessionId` | `simulation:access` | Loads simulation workspace, round progress & evaluation report |
+| `POST` | `/sessions/:sessionId/answer` | `simulation:access` + CSRF | Submits answer for AI evaluation & adaptive follow-up |
+| `POST` | `/sessions/:sessionId/skip` | `simulation:access` + CSRF | Skips current prompt |
+| `POST` | `/sessions/:sessionId/end` | `simulation:access` + CSRF | Completes simulation and generates company-specific report |
+| `POST` | `/sessions/:sessionId/retry` | `simulation:access` + CSRF | Starts a fresh retry using the same company/role configuration |
+
+### Peer Challenge Arena — `/api/v1/challenges`
+| Method | Endpoint | Access | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/arena` | `challenge:participate` | Arena overview (AI status, featured daily/weekly challenges, user stats) |
+| `GET` | `/` | `challenge:participate` or `challenge:manage` | Filterable, paginated challenge listing |
+| `POST` | `/generate` | `challenge:participate` or `challenge:manage` + CSRF | Generates a new AI challenge stored in MongoDB |
+| `GET` | `/:challengeId` | `challenge:participate` or `challenge:manage` | Challenge prompt & user submission/evaluation (never leaks rubric key points) |
+| `POST` | `/:challengeId/submit` | `challenge:participate` + CSRF | Evaluates solution via AI, prevents duplicates (`409`), awards XP, updates streak & unlocks badges |
+| `GET` | `/leaderboard` | `leaderboard:read` | Paginated live leaderboard (`global`, `weekly`, `monthly`, `category`) |
+| `GET` | `/achievements` | `challenge:participate` | Returns all 8 seeded badges with unlocked status and timestamps |
+| `GET` | `/stats/me` | `challenge:participate` | User Arena summary, category score breakdown & ranking history |
+
+---
+
+## Automatic Startup Seeding
+
+When `backend` starts and connects to MongoDB, it idempotently verifies/seeds:
+1. **31 RBAC permissions** and **3 system roles** (`student`, `mentor`, `administrator`)
+2. **8 company simulation profiles** (`google`, `amazon`, `microsoft`, `tcs`, `infosys`, `wipro`, `accenture`, `startups`)
+3. **8 Peer Challenge Arena achievement badges**
+
+To promote an existing verified user to `administrator`:
+
+```bash
+npm --prefix backend run build
+node backend/dist/scripts/promote-admin.js <user-email>
+```
 
 ---
 
 ## Environment Configuration
 
-Copy the example environment files before running the servers:
+Copy [backend/.env.example](backend/.env.example) → `backend/.env` and [frontend/.env.example](frontend/.env.example) → `frontend/.env.local`. Never commit real `.env` files.
 
 ### Backend (`backend/.env`)
 
@@ -121,12 +241,16 @@ PASSWORD_HISTORY_COUNT=5
 PASSWORD_EXPIRY_DAYS=0
 COOKIE_DOMAIN=
 
-# Gemini AI (server-side only)
+# AI Service Configuration (Groq default, Google Gemini optional — server-side only)
+AI_PROVIDER=groq
+GROQ_API_KEY=your_groq_api_key_here
+GROQ_MODEL=openai/gpt-oss-120b
+AI_TIMEOUT_MS=30000
 GEMINI_API_KEY=your_gemini_api_key_here
 GEMINI_MODEL=gemini-2.0-flash
 GEMINI_TIMEOUT_MS=30000
 
-# Nodemailer SMTP
+# Email Delivery Configuration (Nodemailer SMTP)
 EMAIL_HOST=smtp.example.com
 EMAIL_PORT=587
 EMAIL_SECURE=false
@@ -134,7 +258,7 @@ EMAIL_USER=your_smtp_username
 EMAIL_PASSWORD=your_smtp_password
 EMAIL_FROM=PREPORA <no-reply@prepora.local>
 
-# CORS allowlist & email link base URL
+# Frontend Origin (CORS allowlist & email link base)
 FRONTEND_URL=http://localhost:4000
 ```
 
@@ -149,19 +273,23 @@ NEXT_PUBLIC_APP_NAME=PREPORA
 
 ## Email Configuration (Nodemailer SMTP)
 
-- **Development / Testing:** Use [Mailtrap](https://mailtrap.io/), Mailpit, or Ethereal SMTP credentials in `backend/.env` so you can inspect real verification, password reset, and security alert emails.
-- **Production:** Use a transactional SMTP provider (Postmark, Resend SMTP, AWS SES, SendGrid) with `EMAIL_SECURE=true` (for port `465`) or STARTTLS on port `587`.
-- When SMTP variables are omitted, the backend does **not** fake delivery: it logs a warning and returns `emailSent: false`.
+- **Development / Testing:** Use [Mailtrap](https://mailtrap.io/), Mailpit, or Ethereal SMTP credentials in `backend/.env` to inspect verification, password reset, and security alert emails.
+- **Production:** Switch to a transactional SMTP provider (Postmark, Resend SMTP, AWS SES, SendGrid) so users receive real emails directly in their inboxes. Use `EMAIL_SECURE=true` on port `465` or STARTTLS on port `587`.
+- When SMTP variables are omitted, the backend does **not** fake delivery — it logs a warning and returns `emailSent: false`.
 
 ---
 
 ## Running & Verifying
 
 ```bash
-npm run dev          # Starts backend (port 4001) and frontend (port 4000)
-npm run typecheck    # TypeScript checks for both workspaces
-npm run lint         # ESLint checks for both workspaces
-npm run build        # Production builds for both workspaces
+npm run install:all   # Install backend and frontend dependencies
+npm run dev           # Start backend (port 4001) and frontend (port 4000) concurrently
+npm run typecheck     # TypeScript checks for both workspaces
+npm run lint          # ESLint checks for both workspaces
+npm run build         # Production builds for both workspaces (25 Next.js routes)
+npm run format:check  # Prettier formatting check
 ```
 
 Health check: `GET http://localhost:4001/api/v1/health`
+
+Frontend app: `http://localhost:4000`
