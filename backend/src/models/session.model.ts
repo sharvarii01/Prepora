@@ -3,6 +3,7 @@ import mongoose, { type Document, Schema } from "mongoose";
 export interface ISession extends Document {
   userId: mongoose.Types.ObjectId;
   sessionId: string;
+  sessionVersion: number;
   refreshTokenHash: string;
   deviceFingerprint: string;
   deviceName: string;
@@ -32,6 +33,11 @@ const sessionSchema = new Schema<ISession>(
       required: true,
       unique: true,
       index: true,
+    },
+    sessionVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
     refreshTokenHash: {
       type: String,

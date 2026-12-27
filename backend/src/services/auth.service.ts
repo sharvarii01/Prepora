@@ -75,44 +75,6 @@ async function createSessionWithTokens(
   refreshToken: string;
   session: ISession;
 }> {
-  // Prevent duplicate active sessions from the exact same device fingerprint
-  await Session.updateMany(
-    {
-      userId: user._id,
-      deviceFingerprint: device.deviceFingerprint,
-      isRevoked: false,
-    },
-    {
-      $set: {
-        isRevoked: true,
-        revokedAt: new Date(),
-        revokedReason: "replaced_by_same_device_login",
-      },
-    }
-  );
-
-  // Enforce concurrent session limit by revoking oldest active sessions
-  const activeSessions = await Session.find({
-    userId: user._id,
-    isRevoked: false,
-    expiresAt: { $gt: new Date() },
-  }).sort({ lastActiveAt: 1 });
-
-  const excessCount = activeSessions.length - (env.SESSION_MAX_CONCURRENT - 1);
-  if (excessCount > 0) {
-    const toRevoke = activeSessions.slice(0, excessCount).map((s) => s._id);
-    await Session.updateMany(
-      { _id: { $in: toRevoke } },
-      {
-        $set: {
-          isRevoked: true,
-          revokedAt: new Date(),
-          revokedReason: "concurrent_session_limit",
-        },
-      }
-    );
-  }
-
   const sessionId = generateSessionId();
   const jti = generateSecureToken(16);
   const refreshToken = signRefreshToken({ sub: String(user._id), sid: sessionId, jti });
@@ -122,13 +84,25 @@ async function createSessionWithTokens(
     role: user.role,
   });
 
+  const now = new Date();
   const expiresAt = new Date(
-    Date.now() + parseDurationToMs(env.JWT_REFRESH_EXPIRES_IN, 7 * 86_400_000)
+    now.getTime() + parseDurationToMs(env.JWT_REFRESH_EXPIRES_IN, 7 * 86_400_000)
   );
+
+  // Atomically claim a strictly increasing sessionVersion and set the single authoritative
+  // activeSessionId on the User document. MongoDB serializes updates per User document so
+  // concurrent logins across devices can never leave multiple valid active sessions.
+  const claimedUser = await User.findOneAndUpdate(
+    { _id: user._id },
+    { $inc: { sessionVersion: 1 }, $set: { activeSessionId: sessionId } },
+    { new: true }
+  ).select("sessionVersion activeSessionId");
+  const claimedVersion = claimedUser?.sessionVersion ?? 1;
 
   const session = await Session.create({
     userId: user._id,
     sessionId,
+    sessionVersion: claimedVersion,
     refreshTokenHash: hashToken(refreshToken),
     deviceFingerprint: device.deviceFingerprint,
     deviceName: device.deviceName,
@@ -136,9 +110,53 @@ async function createSessionWithTokens(
     browser: device.browser,
     os: device.os,
     ipAddress: device.ipAddress,
-    lastActiveAt: new Date(),
+    lastActiveAt: now,
     expiresAt,
   });
+
+  // Revoke only strictly older sessions (sessionVersion < claimedVersion, or legacy sessions
+  // without a sessionVersion). A newer concurrent login can never be revoked by an older one.
+  const olderVersionFilter = {
+    userId: user._id,
+    sessionId: { $ne: sessionId },
+    isRevoked: false,
+    $or: [
+      { sessionVersion: { $lt: claimedVersion } },
+      { sessionVersion: { $exists: false } },
+      { sessionVersion: null },
+    ],
+  };
+
+  await Session.updateMany(
+    { ...olderVersionFilter, deviceFingerprint: device.deviceFingerprint },
+    {
+      $set: {
+        isRevoked: true,
+        revokedAt: now,
+        revokedReason: "replaced_by_same_device_login",
+      },
+    }
+  );
+  await Session.updateMany(
+    { ...olderVersionFilter, deviceFingerprint: { $ne: device.deviceFingerprint } },
+    {
+      $set: {
+        isRevoked: true,
+        revokedAt: now,
+        revokedReason: "replaced_by_new_device_login",
+      },
+    }
+  );
+
+  // Close the final micro-race window: if a newer concurrent login already claimed a higher
+  // sessionVersion before our Session document was inserted, mark our losing session revoked.
+  const latestUser = await User.findById(user._id).select("activeSessionId sessionVersion").lean();
+  if (latestUser && latestUser.activeSessionId && latestUser.activeSessionId !== sessionId) {
+    session.isRevoked = true;
+    session.revokedAt = new Date();
+    session.revokedReason = "replaced_by_concurrent_login";
+    await session.save();
+  }
 
   return { accessToken, refreshToken, session };
 }
@@ -507,6 +525,18 @@ export async function refreshAuthSession(
     throw ApiError.unauthorized("Account is inactive or unavailable.", "ACCOUNT_INACTIVE");
   }
 
+  // Enforce single authoritative active session across devices on refresh
+  if (user.activeSessionId && user.activeSessionId !== session.sessionId) {
+    session.isRevoked = true;
+    session.revokedAt = new Date();
+    session.revokedReason = "replaced_by_new_device_login";
+    await session.save();
+    throw ApiError.unauthorized(
+      "This session was signed out because your account logged in on another device.",
+      "SESSION_REVOKED"
+    );
+  }
+
   const incomingHash = hashToken(rawRefreshToken);
   if (!timingSafeEqualHex(incomingHash, session.refreshTokenHash)) {
     // Possible refresh token reuse / theft — immediately revoke session and alert user
@@ -569,16 +599,19 @@ export async function refreshAuthSession(
 
 export async function logoutSession(sessionId: string | undefined): Promise<void> {
   if (!sessionId) return;
-  await Session.findOneAndUpdate(
-    { sessionId, isRevoked: false },
-    {
-      $set: {
-        isRevoked: true,
-        revokedAt: new Date(),
-        revokedReason: "user_logout",
-      },
-    }
-  );
+  await Promise.all([
+    Session.findOneAndUpdate(
+      { sessionId, isRevoked: false },
+      {
+        $set: {
+          isRevoked: true,
+          revokedAt: new Date(),
+          revokedReason: "user_logout",
+        },
+      }
+    ),
+    User.updateOne({ activeSessionId: sessionId }, { $set: { activeSessionId: null } }),
+  ]);
 }
 
 export async function requestPasswordReset(
@@ -695,16 +728,19 @@ export async function resetPasswordWithToken(
   );
 
   // Invalidate ALL active sessions after password reset
-  await Session.updateMany(
-    { userId: user._id, isRevoked: false },
-    {
-      $set: {
-        isRevoked: true,
-        revokedAt: new Date(),
-        revokedReason: "password_reset",
-      },
-    }
-  );
+  await Promise.all([
+    Session.updateMany(
+      { userId: user._id, isRevoked: false },
+      {
+        $set: {
+          isRevoked: true,
+          revokedAt: new Date(),
+          revokedReason: "password_reset",
+        },
+      }
+    ),
+    User.updateOne({ _id: user._id }, { $set: { activeSessionId: null } }),
+  ]);
 
   await createSecurityAlert({
     userId: user._id as mongoose.Types.ObjectId,
@@ -845,7 +881,13 @@ export async function revokeSingleSession(
   session.revokedAt = new Date();
   session.revokedReason =
     sessionIdToRevoke === currentSessionId ? "user_logout" : "user_terminated_session";
-  await session.save();
+  await Promise.all([
+    session.save(),
+    User.updateOne(
+      { _id: user._id, activeSessionId: sessionIdToRevoke },
+      { $set: { activeSessionId: null } }
+    ),
+  ]);
 
   const isCurrentRevoked = sessionIdToRevoke === currentSessionId;
   if (!isCurrentRevoked) {

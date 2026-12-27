@@ -62,9 +62,13 @@ export function calculateWeightedReadiness(
 }
 
 /**
- * Classifies candidate readiness using configurable thresholds.
- * Also flags "High Potential Candidate" when score meets minimum AND historical
- * growth momentum satisfies the configured threshold.
+ * Classifies candidate readiness explicitly into the configurable bands:
+ * 1. Placement Ready (overallScore >= placementReadyMin)
+ * 2. High Potential Candidate (overallScore >= highPotentialMinScore AND growth >= highPotentialMinGrowth)
+ * 3. Needs Improvement (overallScore >= needsImprovementMin)
+ * 4. Requires Strong Preparation (legacy band below needsImprovementMin, retained for compatibility)
+ *
+ * Also retains `isHighPotential` boolean for backward compatibility with existing consumers.
  */
 export function classifyCandidate(params: {
   overallScore: number;
@@ -77,15 +81,6 @@ export function classifyCandidate(params: {
 } {
   const { overallScore, previousScore, thresholds } = params;
 
-  let classification: ReadinessClassification;
-  if (overallScore >= thresholds.placementReadyMin) {
-    classification = "Placement Ready";
-  } else if (overallScore >= thresholds.needsImprovementMin) {
-    classification = "Needs Improvement";
-  } else {
-    classification = "Requires Strong Preparation";
-  }
-
   // M5: High Potential strictly requires score >= min AND 30-day growth >= min (no shortcut)
   const growth = previousScore !== null ? overallScore - previousScore : 0;
   const isHighPotential =
@@ -93,9 +88,31 @@ export function classifyCandidate(params: {
     overallScore >= thresholds.highPotentialMinScore &&
     growth >= thresholds.highPotentialMinGrowth;
 
+  let classification: ReadinessClassification;
+  if (overallScore >= thresholds.placementReadyMin) {
+    classification = "Placement Ready";
+  } else if (isHighPotential) {
+    classification = "High Potential Candidate";
+  } else if (overallScore >= thresholds.needsImprovementMin) {
+    classification = "Needs Improvement";
+  } else {
+    classification = "Requires Strong Preparation";
+  }
+
   const reasons: string[] = [];
   if (classification === "Placement Ready") {
-    reasons.push(`Score ${overallScore}/100 meets the Placement Ready threshold (>= ${thresholds.placementReadyMin}).`);
+    reasons.push(
+      `Score ${overallScore}/100 meets the Placement Ready threshold (>= ${thresholds.placementReadyMin}).`
+    );
+    if (isHighPotential) {
+      reasons.push(
+        `Also demonstrates High Potential momentum (+${growth} point improvement over recent window).`
+      );
+    }
+  } else if (classification === "High Potential Candidate") {
+    reasons.push(
+      `Score ${overallScore}/100 (>= ${thresholds.highPotentialMinScore}) with +${growth} point improvement (>= ${thresholds.highPotentialMinGrowth}) qualifies as High Potential Candidate.`
+    );
   } else if (classification === "Needs Improvement") {
     reasons.push(
       `Score ${overallScore}/100 falls in the Needs Improvement band (${thresholds.needsImprovementMin}–${thresholds.placementReadyMin - 1}).`
@@ -103,12 +120,6 @@ export function classifyCandidate(params: {
   } else {
     reasons.push(
       `Score ${overallScore}/100 is below ${thresholds.needsImprovementMin} and requires focused preparation.`
-    );
-  }
-
-  if (isHighPotential) {
-    reasons.push(
-      `Additionally flagged as High Potential Candidate (+${growth} point improvement over recent window).`
     );
   }
 

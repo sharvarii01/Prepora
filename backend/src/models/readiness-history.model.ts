@@ -26,7 +26,12 @@ const readinessHistorySchema = new Schema<IReadinessHistory>(
     overallScore: { type: Number, required: true, min: 0, max: 100 },
     classification: {
       type: String,
-      enum: ["Placement Ready", "Needs Improvement", "Requires Strong Preparation"],
+      enum: [
+        "Placement Ready",
+        "High Potential Candidate",
+        "Needs Improvement",
+        "Requires Strong Preparation",
+      ],
       required: true,
     },
     isHighPotential: { type: Boolean, default: false },

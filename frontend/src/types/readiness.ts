@@ -89,7 +89,11 @@ export interface SkillAssessmentData {
 export interface PlacementReadinessData {
   _id: string;
   overallScore: number;
-  classification: "Placement Ready" | "Needs Improvement" | "Requires Strong Preparation";
+  classification:
+    | "Placement Ready"
+    | "High Potential Candidate"
+    | "Needs Improvement"
+    | "Requires Strong Preparation";
   isHighPotential: boolean;
   classificationReason: string;
   criteriaScores: ReadinessWeights;

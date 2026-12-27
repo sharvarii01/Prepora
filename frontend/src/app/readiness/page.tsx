@@ -130,8 +130,9 @@ const ROADMAP_LABELS: Record<RoadmapCategory, string> = {
 
 function classBadgeVariant(
   classification: string
-): "success" | "warning" | "destructive" {
+): "success" | "accent" | "warning" | "destructive" {
   if (classification === "Placement Ready") return "success";
+  if (classification === "High Potential Candidate") return "accent";
   if (classification === "Needs Improvement") return "warning";
   return "destructive";
 }
@@ -394,7 +395,8 @@ function ReadinessContent() {
                 <Badge variant={classBadgeVariant(readiness.classification)}>
                   {readiness.classification}
                 </Badge>
-                {readiness.isHighPotential ? (
+                {readiness.isHighPotential &&
+                readiness.classification !== "High Potential Candidate" ? (
                   <Badge variant="accent">High Potential Candidate</Badge>
                 ) : null}
               </div>
@@ -944,7 +946,9 @@ function ReadinessContent() {
                       <TableCell>
                         <div className="flex flex-wrap gap-1.5">
                           <Badge variant={classBadgeVariant(h.classification)}>{h.classification}</Badge>
-                          {h.isHighPotential ? <Badge variant="accent">High Potential</Badge> : null}
+                          {h.isHighPotential && h.classification !== "High Potential Candidate" ? (
+                            <Badge variant="accent">High Potential</Badge>
+                          ) : null}
                         </div>
                       </TableCell>
                       <TableCell className="hidden sm:table-cell text-xs text-muted-foreground capitalize">

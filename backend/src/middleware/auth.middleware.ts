@@ -99,6 +99,18 @@ export async function requireAuth(
       throw ApiError.unauthorized("Account is inactive or no longer exists.", "ACCOUNT_INACTIVE");
     }
 
+    // Enforce cross-device single active session policy on access-token validation as well
+    if (user.activeSessionId && user.activeSessionId !== session.sessionId) {
+      session.isRevoked = true;
+      session.revokedAt = new Date();
+      session.revokedReason = "replaced_by_new_device_login";
+      await session.save();
+      throw ApiError.unauthorized(
+        "This session was signed out because your account logged in on another device.",
+        "SESSION_REVOKED"
+      );
+    }
+
     // M8: Block protected APIs when password is expired, except auth recovery/session endpoints
     if (isUserPasswordExpired(user)) {
       const normalizedPath = (req.originalUrl ?? "").split("?")[0];

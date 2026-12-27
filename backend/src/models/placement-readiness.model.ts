@@ -3,6 +3,7 @@ import type { IReadinessWeights } from "./readiness-config.model";
 
 export type ReadinessClassification =
   | "Placement Ready"
+  | "High Potential Candidate"
   | "Needs Improvement"
   | "Requires Strong Preparation";
 
@@ -54,7 +55,12 @@ const placementReadinessSchema = new Schema<IPlacementReadiness>(
     overallScore: { type: Number, required: true, min: 0, max: 100 },
     classification: {
       type: String,
-      enum: ["Placement Ready", "Needs Improvement", "Requires Strong Preparation"],
+      enum: [
+        "Placement Ready",
+        "High Potential Candidate",
+        "Needs Improvement",
+        "Requires Strong Preparation",
+      ],
       required: true,
     },
     isHighPotential: { type: Boolean, default: false },

@@ -17,6 +17,8 @@ export interface IUser extends Document {
   passwordExpiresAt: Date | null;
   lastLoginAt: Date | null;
   lastLoginIp: string | null;
+  activeSessionId: string | null;
+  sessionVersion: number;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -104,6 +106,15 @@ const userSchema = new Schema<IUser>(
     lastLoginIp: {
       type: String,
       default: null,
+    },
+    activeSessionId: {
+      type: String,
+      default: null,
+    },
+    sessionVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
     isActive: {
       type: Boolean,
