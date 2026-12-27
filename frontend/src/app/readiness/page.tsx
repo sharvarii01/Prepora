@@ -563,8 +563,8 @@ function ReadinessContent() {
             title="Upload PDF Resume for AI Analysis"
             description="Secure in-memory PDF extraction (max 5 MB, text-based PDFs only). Automatically updates your readiness score."
           >
-            <form onSubmit={(e) => void handleResumeUpload(e)} className="grid gap-4 md:grid-cols-4 md:items-end">
-              <div className="space-y-2 md:col-span-2">
+            <form onSubmit={(e) => void handleResumeUpload(e)} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+              <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="resume-pdf">Resume PDF</Label>
                 <Input
                   id="resume-pdf"
@@ -595,7 +595,7 @@ function ReadinessContent() {
                   placeholder="Software Engineer"
                 />
               </div>
-              <div className="md:col-span-4">
+              <div className="sm:col-span-2 lg:col-span-4">
                 <AppButton
                   type="submit"
                   loading={isUploading}
@@ -610,7 +610,7 @@ function ReadinessContent() {
 
           {resume ? (
             <div className="space-y-6">
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <StatCard label="Resume Quality" value={`${resume.scores.resumeQuality}/100`} tone="primary" />
                 <StatCard label="Industry Relevance" value={`${resume.scores.industryRelevance}/100`} tone="success" />
                 <StatCard label="ATS Clarity" value={`${resume.scores.atsClarity}/100`} description={`${resume.originalFileName} · ${resume.pageCount}p`} />

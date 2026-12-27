@@ -33,8 +33,8 @@ export function DashboardCard({
   return (
     <Card className={cn("flex flex-col", className)}>
       {hasHeader ? (
-        <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 pb-4">
-          <div className="space-y-1">
+        <CardHeader className="flex flex-col gap-3 space-y-0 pb-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+          <div className="space-y-1 min-w-0">
             {title ? <CardTitle className="text-base">{title}</CardTitle> : null}
             {description ? <CardDescription>{description}</CardDescription> : null}
           </div>

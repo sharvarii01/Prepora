@@ -213,7 +213,7 @@ function LeaderboardContent() {
 
         {scope === "category" ? (
           <Select value={category} onValueChange={handleCategoryChange}>
-            <SelectTrigger className="w-52">
+            <SelectTrigger className="w-full sm:w-52">
               <SelectValue placeholder="Select category" />
             </SelectTrigger>
             <SelectContent>

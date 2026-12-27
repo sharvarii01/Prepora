@@ -136,7 +136,7 @@ function MentorDashboardContent() {
         </Alert>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <StatCard
               label="Accessible Students"
               value={students.length}

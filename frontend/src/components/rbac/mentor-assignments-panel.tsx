@@ -131,7 +131,7 @@ export function MentorAssignmentsPanel() {
             </AlertDescription>
           </Alert>
         ) : (
-          <form onSubmit={(e) => void handleAssign(e)} className="grid gap-4 md:grid-cols-4 md:items-end">
+          <form onSubmit={(e) => void handleAssign(e)} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
             <div className="space-y-2">
               <Label>Mentor</Label>
               <Select value={selectedMentor} onValueChange={setSelectedMentor}>

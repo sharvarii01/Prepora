@@ -366,7 +366,7 @@ function ArenaContent() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <SectionHeader title="Browse Challenges" description="Filter across all 6 challenge categories." />
           <Select value={cadenceFilter} onValueChange={setCadenceFilter}>
-            <SelectTrigger className="w-40">
+            <SelectTrigger className="w-full sm:w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

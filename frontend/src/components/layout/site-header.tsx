@@ -87,15 +87,15 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border/80 bg-background/85 backdrop-blur-md">
       <PageContainer size="wide" className="flex h-16 items-center justify-between gap-4">
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-4 min-w-0">
           <BrandLogo />
-          <Badge variant="outline" className="hidden lg:inline-flex font-mono text-[11px] font-medium">
+          <Badge variant="outline" className="hidden xl:inline-flex font-mono text-[11px] font-medium">
             {BRAND.version}
           </Badge>
         </div>
 
-        {/* Desktop navigation */}
-        <nav className="hidden md:flex items-center gap-1" aria-label="Main navigation">
+        {/* Desktop navigation (lg+ so tablets use clean drawer instead of crowding) */}
+        <nav className="hidden lg:flex items-center gap-1" aria-label="Main navigation">
           {NAV_ITEMS.map((item) => {
             const isActive =
               item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
@@ -210,19 +210,19 @@ export function SiteHeader() {
 
           <ThemeToggle />
 
-          {/* Mobile navigation drawer */}
+          {/* Mobile & Tablet navigation drawer */}
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button
                 variant="outline"
                 size="icon"
-                className="md:hidden"
+                className="lg:hidden"
                 aria-label="Open navigation menu"
               >
                 <Menu className="h-4 w-4" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="right">
+            <SheetContent side="right" className="w-[88vw] max-w-sm overflow-y-auto">
               <SheetHeader>
                 <SheetTitle>
                   <BrandLogo showTagline href="/" />
