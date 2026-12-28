@@ -45,7 +45,7 @@ function LoginShell({ children }: { children: React.ReactNode }) {
         <ThemeToggle />
       </div>
 
-      <div className="mx-auto grid w-full max-w-5xl items-center gap-12 lg:grid-cols-[1.15fr_auto_0.9fr] lg:gap-14">
+      <div className="mx-auto grid w-full max-w-5xl items-center gap-12 lg:grid-cols-[1.15fr_auto_1fr] lg:gap-14">
         {/* Left column: Minimal brand intro + 6 modules */}
         <div className="order-2 space-y-8 lg:order-1">
           <BrandLogo showTagline />
@@ -80,10 +80,10 @@ function LoginShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        <Separator orientation="vertical" className="hidden h-72 lg:block" />
+        <Separator orientation="vertical" className="hidden h-72 lg:order-2 lg:block" />
 
         {/* Right column: Focused sign-in card */}
-        <div className="order-1 mx-auto w-full max-w-sm space-y-6 lg:order-3">
+        <div className="order-1 mx-auto w-full max-w-md space-y-6 lg:order-3">
           <div className="space-y-1.5">
             <h2 className="font-display text-2xl font-bold tracking-tight text-foreground">
               Sign in
@@ -195,7 +195,7 @@ function LoginForm() {
                 <Label htmlFor="password">Password</Label>
                 <Link
                   href="/forgot-password"
-                  className="text-xs text-muted-foreground transition-colors hover:text-primary hover:underline"
+                  className="shrink-0 whitespace-nowrap text-xs text-muted-foreground transition-colors hover:text-primary hover:underline"
                 >
                   Forgot password?
                 </Link>
