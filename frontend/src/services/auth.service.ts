@@ -20,6 +20,7 @@ export async function registerAccount(input: {
   const { payload } = await apiRequest<{ user: AuthUser; emailSent: boolean }>("/auth/register", {
     method: "POST",
     body: input,
+    timeoutMs: 30_000,
   });
   return payload;
 }
@@ -38,6 +39,7 @@ export async function resendVerification(email: string) {
     {
       method: "POST",
       body: { email },
+      timeoutMs: 30_000,
     }
   );
   return payload;
@@ -79,6 +81,7 @@ export async function forgotPasswordRequest(email: string) {
   const { payload } = await apiRequest<Record<string, never>>("/auth/forgot-password", {
     method: "POST",
     body: { email },
+    timeoutMs: 30_000,
   });
   return payload;
 }

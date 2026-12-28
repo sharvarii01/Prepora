@@ -21,6 +21,9 @@ function getTransporter(): Transporter | null {
     host: env.EMAIL_HOST,
     port: env.EMAIL_PORT,
     secure: env.EMAIL_SECURE || env.EMAIL_PORT === 465,
+    connectionTimeout: 8_000,
+    greetingTimeout: 8_000,
+    socketTimeout: 10_000,
     auth: {
       user: env.EMAIL_USER,
       pass: env.EMAIL_PASSWORD,

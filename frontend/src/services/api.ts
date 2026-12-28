@@ -88,7 +88,7 @@ export async function apiRequest<T>(
 ): Promise<{ payload: ApiResponse<T>; latencyMs: number; status: number }> {
   const {
     body,
-    timeoutMs = 10_000,
+    timeoutMs = 25_000,
     headers,
     method = "GET",
     skipAuthRefresh = false,
@@ -179,14 +179,14 @@ export async function apiRequest<T>(
 
     if (error instanceof Error && error.name === "AbortError") {
       throw new ApiClientError(
-        `Request timed out after ${timeoutMs}ms. Verify the Express backend is running.`,
+        `Request timed out after ${Math.round(timeoutMs / 1000)}s. Please try again in a moment.`,
         408,
         "REQUEST_TIMEOUT"
       );
     }
 
     throw new ApiClientError(
-      `Unable to reach the PREPORA API at ${publicEnv.apiUrl}. Ensure the backend server is running and CORS is configured.`,
+      "Unable to reach the PREPORA server right now. Please check your connection and try again.",
       0,
       "NETWORK_ERROR"
     );
