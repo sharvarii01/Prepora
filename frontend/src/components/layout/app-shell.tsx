@@ -20,6 +20,15 @@ const WORKSPACE_PREFIXES = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+
+  if (pathname === "/login") {
+    return (
+      <div className="relative min-h-screen overflow-x-clip bg-background text-foreground">
+        {children}
+      </div>
+    );
+  }
+
   const isWorkspaceRoute = WORKSPACE_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );

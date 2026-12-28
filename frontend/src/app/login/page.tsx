@@ -5,8 +5,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
-  ArrowUpRight,
-  BookOpen,
   BrainCircuit,
   Building2,
   Eye,
@@ -18,156 +16,84 @@ import {
   Trophy,
 } from "lucide-react";
 import { toast } from "sonner";
+import { BrandLogo } from "@/components/common/brand-logo";
+import { ThemeToggle } from "@/components/common/theme-toggle";
 import { AppButton, LoadingState } from "@/components/shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { BRAND } from "@/constants/app";
+import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/context/auth-context";
 import { ApiClientError } from "@/services/api";
 import { loginAccount } from "@/services/auth.service";
 
 const PLATFORM_MODULES = [
-  {
-    name: "Interviews",
-    subtitle: "Adaptive AI engine",
-    icon: BrainCircuit,
-  },
-  {
-    name: "Readiness",
-    subtitle: "Scores & roadmaps",
-    icon: Target,
-  },
-  {
-    name: "Recruiter",
-    subtitle: "Company simulations",
-    icon: Building2,
-  },
-  {
-    name: "Arena",
-    subtitle: "Peer challenges",
-    icon: Trophy,
-  },
-  {
-    name: "Security",
-    subtitle: "Enterprise auth",
-    icon: ShieldCheck,
-  },
-  {
-    name: "Access",
-    subtitle: "Role-based RBAC",
-    icon: KeyRound,
-  },
+  { name: "Interviews", subtitle: "Adaptive AI", icon: BrainCircuit },
+  { name: "Readiness", subtitle: "Skill scores", icon: Target },
+  { name: "Recruiter", subtitle: "Company sims", icon: Building2 },
+  { name: "Arena", subtitle: "Challenges", icon: Trophy },
+  { name: "Security", subtitle: "Auth & sessions", icon: ShieldCheck },
+  { name: "Access", subtitle: "Role control", icon: KeyRound },
 ] as const;
 
 function LoginShell({ children }: { children: React.ReactNode }) {
   return (
-    <section className="relative flex min-h-[calc(100vh-8rem)] w-full items-center py-10 sm:py-14 lg:py-16">
-      <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-[1.2fr_0.95fr] lg:gap-0 lg:px-8">
-        {/* Left column: Brand overview & unified 6-module architecture */}
-        <div className="order-2 space-y-6 lg:order-1 lg:pr-12 xl:pr-16">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Link
-              href="/"
-              className="font-display text-lg font-bold tracking-[0.08em] text-foreground transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
-            >
-              {BRAND.name}
-            </Link>
-            <Badge
-              variant="secondary"
-              className="rounded-full border border-border/80 bg-muted/60 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground"
-            >
-              Career Workspace
-            </Badge>
-          </div>
+    <section className="relative flex min-h-screen w-full items-center justify-center px-4 py-12 sm:px-8 lg:px-12">
+      <div className="absolute right-4 top-4 sm:right-6 sm:top-6">
+        <ThemeToggle />
+      </div>
 
-          <div className="space-y-4">
-            <h1 className="font-display text-3xl font-bold leading-[1.15] tracking-tight text-foreground sm:text-4xl lg:text-[2.65rem]">
-              AI-powered interview prep and placement readiness in one workspace.
+      <div className="mx-auto grid w-full max-w-5xl items-center gap-12 lg:grid-cols-[1.15fr_auto_0.9fr] lg:gap-14">
+        {/* Left column: Minimal brand intro + 6 modules */}
+        <div className="order-2 space-y-8 lg:order-1">
+          <BrandLogo showTagline />
+
+          <div className="space-y-3">
+            <h1 className="font-display text-3xl font-bold leading-[1.18] tracking-tight text-foreground sm:text-4xl">
+              Prepare smarter.
+              <br />
+              Get placement-ready.
             </h1>
-            <p className="max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Practice adaptive technical interviews, diagnose resume gaps, simulate
-              company-specific rounds, and compete in peer challenges inside role-governed
-              workspaces built for measurable growth.
+            <p className="max-w-md text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+              Adaptive AI interviews, resume readiness, and company simulations in one calm
+              workspace.
             </p>
           </div>
 
-          <Card className="border-border/80 bg-card/80 shadow-sm">
-            <CardContent className="p-4 sm:p-5">
-              <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                  Unified Platform Architecture
-                </span>
-                <span className="text-[11px] font-medium text-muted-foreground">
-                  6 Connected Modules
-                </span>
-              </div>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3">
-                {PLATFORM_MODULES.map((mod) => {
-                  const Icon = mod.icon;
-                  return (
-                    <div
-                      key={mod.name}
-                      className="flex items-start gap-2.5 rounded-lg border border-border/70 bg-background/80 p-3 transition-colors hover:border-border"
-                    >
-                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-foreground">
-                          {mod.name}
-                        </p>
-                        <p className="truncate text-[11px] text-muted-foreground">
-                          {mod.subtitle}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
-
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3 pt-1">
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="h-9 rounded-lg border-border/90 bg-card/70 px-3.5 text-xs font-medium text-primary hover:bg-muted/70 hover:text-primary"
-            >
-              <Link href="/">
-                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                What is {BRAND.name} &amp; How It Works
-                <ArrowUpRight className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
-              </Link>
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              Student &middot; Mentor &middot; Administrator &middot; Verifiable progress
-            </p>
+          <div className="grid max-w-md grid-cols-2 gap-x-6 gap-y-4 pt-1 sm:grid-cols-3">
+            {PLATFORM_MODULES.map((mod) => {
+              const Icon = mod.icon;
+              return (
+                <div key={mod.name} className="flex items-start gap-2.5">
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-semibold text-foreground">{mod.name}</p>
+                    <p className="text-[11px] text-muted-foreground">{mod.subtitle}</p>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 
-        {/* Right column: Sign-in form */}
-        <div className="order-1 w-full lg:order-2 lg:border-l lg:border-border/70 lg:pl-12 xl:pl-16">
-          <div className="mx-auto w-full max-w-md space-y-5">
-            <div className="space-y-1.5">
-              <h2 className="font-display text-2xl font-bold tracking-tight text-foreground">
-                Sign in to {BRAND.name}
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                Sign in to your interview &amp; placement preparation workspace.
-              </p>
-            </div>
+        <Separator orientation="vertical" className="hidden h-72 lg:block" />
 
-            {children}
-
-            <p className="text-center text-xs text-muted-foreground">
-              {BRAND.name} &mdash; {BRAND.tagline}
+        {/* Right column: Focused sign-in card */}
+        <div className="order-1 mx-auto w-full max-w-sm space-y-6 lg:order-3">
+          <div className="space-y-1.5">
+            <h2 className="font-display text-2xl font-bold tracking-tight text-foreground">
+              Sign in
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Enter your account details to continue.
             </p>
           </div>
+
+          {children}
         </div>
       </div>
     </section>
@@ -221,8 +147,8 @@ function LoginForm() {
   return (
     <LoginShell>
       <Card className="border-border/80 bg-card shadow-sm">
-        <CardContent className="p-5 sm:p-6">
-          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate>
+        <CardContent className="p-6 sm:p-7">
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5" noValidate>
             {error ? (
               <Alert variant={error.code === "EMAIL_NOT_VERIFIED" ? "warning" : "destructive"}>
                 {error.code === "EMAIL_NOT_VERIFIED" ? (
@@ -251,7 +177,7 @@ function LoginForm() {
             ) : null}
 
             <div className="space-y-2">
-              <Label htmlFor="email">Email address</Label>
+              <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
                 name="email"
@@ -269,7 +195,7 @@ function LoginForm() {
                 <Label htmlFor="password">Password</Label>
                 <Link
                   href="/forgot-password"
-                  className="text-xs font-medium text-muted-foreground transition-colors hover:text-primary hover:underline"
+                  className="text-xs text-muted-foreground transition-colors hover:text-primary hover:underline"
                 >
                   Forgot password?
                 </Link>
@@ -309,10 +235,10 @@ function LoginForm() {
               Sign in
             </AppButton>
 
-            <p className="pt-1 text-center text-xs text-muted-foreground">
-              Need a workspace account?{" "}
+            <p className="text-center text-xs text-muted-foreground">
+              No account yet?{" "}
               <Link href="/register" className="font-medium text-primary hover:underline">
-                Create an account
+                Create one
               </Link>
             </p>
           </form>
@@ -328,7 +254,7 @@ export default function LoginPage() {
       fallback={
         <LoginShell>
           <Card className="border-border/80 bg-card shadow-sm">
-            <CardContent className="p-5 sm:p-6">
+            <CardContent className="p-6 sm:p-7">
               <LoadingState variant="lines" count={3} />
             </CardContent>
           </Card>
