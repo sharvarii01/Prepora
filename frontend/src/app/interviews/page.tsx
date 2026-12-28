@@ -196,18 +196,17 @@ function InterviewsHubContent() {
                   {domains.map((domain) => {
                     const active = selectedDomains.includes(domain);
                     return (
-                      <button
+                      <Button
                         key={domain}
                         type="button"
+                        size="sm"
+                        variant={active ? "default" : "outline"}
                         onClick={() => toggleDomain(domain)}
-                        className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                          active
-                            ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                            : "border-border bg-background text-muted-foreground hover:bg-secondary hover:text-foreground"
-                        }`}
+                        aria-pressed={active}
+                        className="h-auto rounded-full px-3 py-1.5 text-xs font-medium"
                       >
                         {domain}
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>

@@ -237,17 +237,19 @@ export function RolesPermissionsPanel() {
             {roles.map((role) => {
               const active = role.id === selectedRoleId;
               return (
-                <button
+                <Button
                   key={role.id}
                   type="button"
+                  variant="outline"
                   onClick={() => selectRole(role)}
-                  className={`w-full rounded-xl border p-3.5 text-left transition-colors ${
+                  aria-pressed={active}
+                  className={`h-auto w-full flex-col items-stretch justify-start whitespace-normal rounded-xl p-3.5 text-left font-normal ${
                     active
-                      ? "border-primary/40 bg-primary/5"
+                      ? "border-primary/40 bg-primary/5 hover:bg-primary/10"
                       : "border-border bg-background hover:bg-muted/50"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex w-full items-center justify-between gap-2">
                     <span className="flex items-center gap-2 font-medium text-sm text-foreground">
                       <Shield className="h-3.5 w-3.5 text-primary" />
                       {role.displayName}
@@ -264,7 +266,7 @@ export function RolesPermissionsPanel() {
                     <span>{role.permissions.length} perms</span>
                     <span>{role.userCount} users</span>
                   </div>
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -311,9 +313,9 @@ export function RolesPermissionsPanel() {
                   {perms.map((perm) => {
                     const checked = draftKeys.has(perm.key);
                     return (
-                      <label
+                      <Label
                         key={perm.id}
-                        className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-background p-3 transition-colors hover:bg-muted/40"
+                        className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-background p-3 font-normal leading-normal transition-colors hover:bg-muted/40"
                       >
                         <Checkbox
                           checked={checked}
@@ -327,7 +329,7 @@ export function RolesPermissionsPanel() {
                           <p className="font-mono text-[11px] text-primary">{perm.key}</p>
                           <p className="text-xs text-muted-foreground">{perm.description}</p>
                         </div>
-                      </label>
+                      </Label>
                     );
                   })}
                 </div>

@@ -868,9 +868,9 @@ function ReadinessContent() {
                         {catItems.map((item) => {
                           const done = Boolean(progressMap.get(item.itemId));
                           return (
-                            <label
+                            <Label
                               key={item.itemId}
-                              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors ${
+                              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 font-normal leading-normal transition-colors ${
                                 done ? "border-success/30 bg-success/5" : "border-border bg-background hover:bg-muted/40"
                               }`}
                             >
@@ -895,7 +895,7 @@ function ReadinessContent() {
                                   {item.description}
                                 </p>
                               </div>
-                            </label>
+                            </Label>
                           );
                         })}
                       </AccordionContent>

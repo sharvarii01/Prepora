@@ -384,19 +384,21 @@ function RecruiterHubContent() {
                     {(catalog?.rounds ?? []).map((round) => {
                       const active = selectedRounds.includes(round.type);
                       return (
-                        <button
+                        <Button
                           key={round.type}
                           type="button"
+                          variant="outline"
                           onClick={() => toggleRound(round.type)}
-                          className={`flex items-center justify-between rounded-lg border px-3 py-2.5 text-xs font-medium transition-colors ${
+                          aria-pressed={active}
+                          className={`h-auto w-full justify-between rounded-lg px-3 py-2.5 text-xs font-medium ${
                             active
-                              ? "border-primary bg-primary/10 text-primary"
-                              : "border-border bg-background text-muted-foreground hover:bg-secondary"
+                              ? "border-primary bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary"
+                              : "border-border bg-background text-muted-foreground hover:bg-secondary hover:text-foreground"
                           }`}
                         >
                           <span>{round.label}</span>
                           {active ? <Check className="h-3.5 w-3.5" /> : null}
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
