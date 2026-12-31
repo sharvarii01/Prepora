@@ -5,7 +5,7 @@ export const BRAND = {
   tagline: "Prepare. Perform. Progress.",
   description:
     "An intelligent career preparation platform designed to help candidates prepare for technical interviews, evaluate their skills, simulate recruitment experiences, and improve placement readiness.",
-  version: "0.1.0-foundation",
+  version: "1.0.0",
 } as const;
 
 export const PLANNED_MODULES: PlannedModule[] = [
@@ -64,19 +64,6 @@ export const PLANNED_MODULES: PlannedModule[] = [
     category: "Security",
   },
 ];
-
-export const NAV_ITEMS = [
-  {
-    label: "Foundation Overview",
-    href: "/",
-    description: "Architecture & live API status",
-  },
-  {
-    label: "Design System",
-    href: "/design-system",
-    description: "shadcn/ui & shared primitives",
-  },
-] as const;
 
 export const PLANNED_ROLES = [
   {

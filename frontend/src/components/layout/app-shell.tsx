@@ -21,7 +21,7 @@ const WORKSPACE_PREFIXES = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
-  if (pathname === "/login") {
+  if (pathname === "/" || pathname === "/login") {
     return (
       <div className="relative min-h-screen overflow-x-clip bg-background text-foreground">
         {children}

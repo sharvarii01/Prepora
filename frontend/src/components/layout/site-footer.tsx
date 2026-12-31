@@ -14,13 +14,12 @@ export function SiteFooter() {
             <p className="text-xs text-muted-foreground">{BRAND.tagline}</p>
           </div>
           <p className="text-xs text-muted-foreground">
-            Technical foundation build — Next.js App Router · Express.js · MongoDB · shadcn/ui
+            AI-Powered Interview &amp; Placement Preparation Platform
           </p>
         </div>
         <Separator className="my-5" />
         <p className="text-[11px] text-muted-foreground">
-          © {new Date().getFullYear()} {BRAND.name}. Core infrastructure ready for subsequent module
-          implementation phases.
+          © {new Date().getFullYear()} {BRAND.name}. All rights reserved.
         </p>
       </PageContainer>
     </footer>

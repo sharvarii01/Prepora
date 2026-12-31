@@ -32,7 +32,6 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { BRAND, NAV_ITEMS } from "@/constants/app";
 import { useAuth } from "@/context/auth-context";
 import { cn } from "@/lib/utils";
 
@@ -88,31 +87,10 @@ export function SiteHeader() {
       <PageContainer size="wide" className="flex h-16 items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
           <BrandLogo />
-          <Badge variant="outline" className="hidden xl:inline-flex font-mono text-[11px] font-medium">
-            {BRAND.version}
-          </Badge>
         </div>
 
         {/* Desktop navigation (lg+ so tablets use clean drawer instead of crowding) */}
         <nav className="hidden lg:flex items-center gap-1" aria-label="Main navigation">
-          {NAV_ITEMS.map((item) => {
-            const isActive =
-              item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  isActive
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                )}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
           {roleNavItems.map((item) => {
             const isActive = pathname.startsWith(item.href);
             return (
@@ -229,27 +207,6 @@ export function SiteHeader() {
                 </SheetDescription>
               </SheetHeader>
               <nav className="mt-6 flex flex-col gap-2" aria-label="Mobile navigation">
-                {NAV_ITEMS.map((item) => {
-                  const isActive =
-                    item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setOpen(false)}
-                      className={cn(
-                        "flex flex-col rounded-lg border px-3.5 py-3 transition-colors",
-                        isActive
-                          ? "border-primary/30 bg-primary/5 text-primary"
-                          : "border-transparent hover:bg-secondary"
-                      )}
-                    >
-                      <span className="text-sm font-medium text-foreground">{item.label}</span>
-                      <span className="text-xs text-muted-foreground">{item.description}</span>
-                    </Link>
-                  );
-                })}
-
                 {isAuthenticated ? (
                   <>
                     {roleNavItems.map((item) => (
