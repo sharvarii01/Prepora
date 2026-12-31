@@ -5,22 +5,21 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
   BrainCircuit,
   Building2,
   Eye,
   EyeOff,
-  KeyRound,
   MailWarning,
   ShieldCheck,
   Target,
-  Trophy,
 } from "lucide-react";
 import { toast } from "sonner";
 import { BrandLogo } from "@/components/common/brand-logo";
 import { AppButton, LoadingState } from "@/components/shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -28,48 +27,77 @@ import { useAuth } from "@/context/auth-context";
 import { ApiClientError } from "@/services/api";
 import { loginAccount } from "@/services/auth.service";
 
-const PLATFORM_MODULES = [
-  { name: "Interviews", subtitle: "Adaptive AI", icon: BrainCircuit },
-  { name: "Readiness", subtitle: "Skill scores", icon: Target },
-  { name: "Recruiter", subtitle: "Company sims", icon: Building2 },
-  { name: "Arena", subtitle: "Challenges", icon: Trophy },
-  { name: "Security", subtitle: "Auth & sessions", icon: ShieldCheck },
-  { name: "Access", subtitle: "Role control", icon: KeyRound },
+const HIGHLIGHTS = [
+  {
+    title: "Adaptive AI Interviews",
+    subtitle: "Dynamic difficulty and contextual follow-ups.",
+    icon: BrainCircuit,
+    tone: "bg-primary/10 text-primary",
+  },
+  {
+    title: "Placement Readiness Engine",
+    subtitle: "Resume diagnostics, skill scores, and roadmaps.",
+    icon: Target,
+    tone: "bg-accent/10 text-accent",
+  },
+  {
+    title: "AI Recruiter Simulator",
+    subtitle: "Company-specific multi-round practice sessions.",
+    icon: Building2,
+    tone: "bg-primary/10 text-primary",
+  },
 ] as const;
 
 function LoginShell({ children }: { children: React.ReactNode }) {
   return (
-    <section className="relative flex min-h-screen w-full items-center justify-center px-4 py-12 sm:px-8 lg:px-12">
-      <div className="mx-auto grid w-full max-w-6xl items-center gap-12 lg:grid-cols-[1.15fr_auto_1fr] lg:gap-16 xl:max-w-7xl xl:gap-20">
-        {/* Left column: Minimal brand intro + 6 modules */}
-        <div className="order-2 space-y-9 lg:order-1">
-          <div className="origin-left sm:scale-110">
-            <BrandLogo showTagline />
-          </div>
+    <div className="grid min-h-screen w-full bg-background lg:grid-cols-[1.05fr_0.95fr]">
+      {/* Left Brand Panel */}
+      <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-border/80 bg-muted/35 p-10 lg:flex xl:p-14">
+        <div
+          aria-hidden="true"
+          className="bg-grid-subtle pointer-events-none absolute inset-0 opacity-65"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-primary/12 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 -right-24 h-96 w-96 rounded-full bg-accent/12 blur-3xl"
+        />
 
+        <div className="relative">
+          <BrandLogo showTagline href="/" />
+        </div>
+
+        <div className="relative max-w-lg space-y-8">
           <div className="space-y-4">
-            <h1 className="font-display text-3xl font-bold leading-[1.12] tracking-tight text-foreground sm:text-5xl xl:text-[3.4rem]">
-              Prepare smarter.
-              <br />
-              Get placement-ready.
+            <h1 className="font-display text-4xl font-extrabold leading-[1.1] tracking-tight text-foreground xl:text-[2.95rem]">
+              Prepare smarter.{" "}
+              <span className="brand-gradient-text block">Land your next role.</span>
             </h1>
-            <p className="max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base xl:text-lg">
-              Adaptive AI interviews, resume readiness, and company simulations in one calm
-              workspace.
+            <p className="text-base leading-relaxed text-muted-foreground">
+              Everything you need to practice interviews, diagnose skill gaps, and track placement
+              readiness in one calm workspace.
             </p>
           </div>
 
-          <div className="grid max-w-xl grid-cols-2 gap-x-8 gap-y-5 pt-2 sm:grid-cols-3">
-            {PLATFORM_MODULES.map((mod) => {
-              const Icon = mod.icon;
+          <div className="space-y-3">
+            {HIGHLIGHTS.map((item) => {
+              const Icon = item.icon;
               return (
-                <div key={mod.name} className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <div
+                  key={item.title}
+                  className="flex items-center gap-3.5 rounded-xl border border-border/80 bg-card/85 px-4 py-3.5 shadow-sm backdrop-blur-sm"
+                >
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${item.tone}`}
+                  >
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">{mod.name}</p>
-                    <p className="text-xs text-muted-foreground">{mod.subtitle}</p>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground">{item.title}</p>
+                    <p className="text-xs text-muted-foreground">{item.subtitle}</p>
                   </div>
                 </div>
               );
@@ -77,23 +105,52 @@ function LoginShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        <Separator orientation="vertical" className="hidden h-[26rem] lg:order-2 lg:block" />
+        <div className="relative flex items-center gap-2 text-xs font-medium text-muted-foreground">
+          <ShieldCheck className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+          <span>Built for Students, Mentors, and Administrators</span>
+        </div>
+      </aside>
 
-        {/* Right column: Focused sign-in card */}
-        <div className="order-1 mx-auto w-full max-w-[30rem] space-y-7 lg:order-3">
-          <div className="space-y-2">
-            <h2 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Sign in
+      {/* Right Form Panel */}
+      <main className="flex min-h-screen flex-col justify-between bg-background px-6 py-8 sm:px-10 lg:px-14">
+        <div className="flex items-center justify-between">
+          <div className="lg:hidden">
+            <BrandLogo href="/" />
+          </div>
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="ml-auto -mr-2 text-muted-foreground hover:text-foreground"
+          >
+            <Link href="/">
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Back to home
+            </Link>
+          </Button>
+        </div>
+
+        <div className="mx-auto w-full max-w-[26rem] py-10">
+          <div className="mb-8 space-y-2">
+            <h2 className="font-display text-3xl font-bold tracking-tight text-foreground">
+              Welcome back
             </h2>
-            <p className="text-sm text-muted-foreground sm:text-[15px]">
-              Enter your account details to continue.
+            <p className="text-sm text-muted-foreground">
+              Sign in to continue to your PREPORA workspace.
             </p>
           </div>
 
           {children}
         </div>
-      </div>
-    </section>
+
+        <div className="space-y-4">
+          <Separator />
+          <p className="text-center text-xs text-muted-foreground">
+            Protected with HTTP-only sessions, CSRF checks, and account lockout.
+          </p>
+        </div>
+      </main>
+    </div>
   );
 }
 
@@ -143,109 +200,102 @@ function LoginForm() {
 
   return (
     <LoginShell>
-      <Card className="border-border/80 bg-card shadow-sm">
-        <CardContent className="p-7 sm:p-9">
-          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6" noValidate>
-            {error ? (
-              <Alert variant={error.code === "EMAIL_NOT_VERIFIED" ? "warning" : "destructive"}>
-                {error.code === "EMAIL_NOT_VERIFIED" ? (
-                  <MailWarning className="h-4 w-4" />
-                ) : (
-                  <AlertCircle className="h-4 w-4" />
-                )}
-                <AlertTitle>
-                  {error.code === "ACCOUNT_LOCKED"
-                    ? "Account temporarily locked"
-                    : error.code === "EMAIL_NOT_VERIFIED"
-                      ? "Email verification required"
-                      : "Sign in failed"}
-                </AlertTitle>
-                <AlertDescription className="space-y-2">
-                  <p>{error.message}</p>
-                  {error.code === "EMAIL_NOT_VERIFIED" ? (
-                    <Button asChild variant="outline" size="sm">
-                      <Link href={`/verify-email?email=${encodeURIComponent(email.trim())}`}>
-                        Resend verification email
-                      </Link>
-                    </Button>
-                  ) : null}
-                </AlertDescription>
-              </Alert>
-            ) : null}
-
-            <div className="space-y-2.5">
-              <Label htmlFor="email" className="text-[15px]">
-                Email
-              </Label>
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="h-11 text-[15px]"
-                required
-              />
-            </div>
-
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <Label htmlFor="password" className="text-[15px]">
-                  Password
-                </Label>
-                <Link
-                  href="/forgot-password"
-                  className="shrink-0 whitespace-nowrap text-[13px] text-muted-foreground transition-colors hover:text-primary hover:underline"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-              <div className="relative">
-                <Input
-                  id="password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  placeholder="Enter your password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="h-11 pr-11 text-[15px]"
-                  required
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-1.5 top-1/2 h-8 w-8 -translate-y-1/2 text-muted-foreground hover:bg-transparent hover:text-foreground"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5" noValidate>
+        {error ? (
+          <Alert variant={error.code === "EMAIL_NOT_VERIFIED" ? "warning" : "destructive"}>
+            {error.code === "EMAIL_NOT_VERIFIED" ? (
+              <MailWarning className="h-4 w-4" />
+            ) : (
+              <AlertCircle className="h-4 w-4" />
+            )}
+            <AlertTitle>
+              {error.code === "ACCOUNT_LOCKED"
+                ? "Account temporarily locked"
+                : error.code === "EMAIL_NOT_VERIFIED"
+                  ? "Email verification required"
+                  : "Sign in failed"}
+            </AlertTitle>
+            <AlertDescription className="space-y-2">
+              <p>{error.message}</p>
+              {error.code === "EMAIL_NOT_VERIFIED" ? (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={`/verify-email?email=${encodeURIComponent(email.trim())}`}>
+                    Resend verification email
+                  </Link>
                 </Button>
-              </div>
-            </div>
+              ) : null}
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
-            <AppButton
-              type="submit"
-              className="h-12 w-full text-[15px]"
-              size="lg"
-              loading={isSubmitting}
-              loadingText="Signing in..."
+        <div className="space-y-2">
+          <Label htmlFor="email">Email address</Label>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="h-11 bg-card shadow-sm"
+            required
+          />
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="password">Password</Label>
+            <Link
+              href="/forgot-password"
+              className="shrink-0 whitespace-nowrap text-xs font-medium text-muted-foreground transition-colors hover:text-primary hover:underline"
             >
-              Sign in
-            </AppButton>
+              Forgot password?
+            </Link>
+          </div>
+          <div className="relative">
+            <Input
+              id="password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="h-11 bg-card pr-11 shadow-sm"
+              required
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="absolute right-1.5 top-1/2 h-8 w-8 -translate-y-1/2 text-muted-foreground hover:bg-transparent hover:text-foreground"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </Button>
+          </div>
+        </div>
 
-            <p className="text-center text-sm text-muted-foreground">
-              No account yet?{" "}
-              <Link href="/register" className="font-medium text-primary hover:underline">
-                Create one
-              </Link>
-            </p>
-          </form>
-        </CardContent>
-      </Card>
+        <AppButton
+          type="submit"
+          className="h-11 w-full text-sm font-semibold shadow-sm"
+          size="lg"
+          loading={isSubmitting}
+          loadingText="Signing in..."
+          rightIcon={<ArrowRight className="h-4 w-4" />}
+        >
+          Sign in
+        </AppButton>
+
+        <p className="pt-2 text-center text-sm text-muted-foreground">
+          Don&apos;t have an account?{" "}
+          <Link href="/register" className="font-semibold text-primary hover:underline">
+            Create one
+          </Link>
+        </p>
+      </form>
     </LoginShell>
   );
 }
@@ -255,11 +305,7 @@ export default function LoginPage() {
     <React.Suspense
       fallback={
         <LoginShell>
-          <Card className="border-border/80 bg-card shadow-sm">
-            <CardContent className="p-7 sm:p-9">
-              <LoadingState variant="lines" count={3} />
-            </CardContent>
-          </Card>
+          <LoadingState variant="lines" count={3} />
         </LoginShell>
       }
     >
