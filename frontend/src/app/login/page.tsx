@@ -45,34 +45,36 @@ function LoginShell({ children }: { children: React.ReactNode }) {
         <ThemeToggle />
       </div>
 
-      <div className="mx-auto grid w-full max-w-5xl items-center gap-12 lg:grid-cols-[1.15fr_auto_1fr] lg:gap-14">
+      <div className="mx-auto grid w-full max-w-6xl items-center gap-12 lg:grid-cols-[1.15fr_auto_1fr] lg:gap-16 xl:max-w-7xl xl:gap-20">
         {/* Left column: Minimal brand intro + 6 modules */}
-        <div className="order-2 space-y-8 lg:order-1">
-          <BrandLogo showTagline />
+        <div className="order-2 space-y-9 lg:order-1">
+          <div className="origin-left sm:scale-110">
+            <BrandLogo showTagline />
+          </div>
 
-          <div className="space-y-3">
-            <h1 className="font-display text-3xl font-bold leading-[1.18] tracking-tight text-foreground sm:text-4xl">
+          <div className="space-y-4">
+            <h1 className="font-display text-3xl font-bold leading-[1.12] tracking-tight text-foreground sm:text-5xl xl:text-[3.4rem]">
               Prepare smarter.
               <br />
               Get placement-ready.
             </h1>
-            <p className="max-w-md text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+            <p className="max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base xl:text-lg">
               Adaptive AI interviews, resume readiness, and company simulations in one calm
               workspace.
             </p>
           </div>
 
-          <div className="grid max-w-md grid-cols-2 gap-x-6 gap-y-4 pt-1 sm:grid-cols-3">
+          <div className="grid max-w-xl grid-cols-2 gap-x-8 gap-y-5 pt-2 sm:grid-cols-3">
             {PLATFORM_MODULES.map((mod) => {
               const Icon = mod.icon;
               return (
-                <div key={mod.name} className="flex items-start gap-2.5">
-                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                <div key={mod.name} className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div>
-                    <p className="text-xs font-semibold text-foreground">{mod.name}</p>
-                    <p className="text-[11px] text-muted-foreground">{mod.subtitle}</p>
+                    <p className="text-sm font-semibold text-foreground">{mod.name}</p>
+                    <p className="text-xs text-muted-foreground">{mod.subtitle}</p>
                   </div>
                 </div>
               );
@@ -80,15 +82,15 @@ function LoginShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        <Separator orientation="vertical" className="hidden h-72 lg:order-2 lg:block" />
+        <Separator orientation="vertical" className="hidden h-[26rem] lg:order-2 lg:block" />
 
         {/* Right column: Focused sign-in card */}
-        <div className="order-1 mx-auto w-full max-w-md space-y-6 lg:order-3">
-          <div className="space-y-1.5">
-            <h2 className="font-display text-2xl font-bold tracking-tight text-foreground">
+        <div className="order-1 mx-auto w-full max-w-[30rem] space-y-7 lg:order-3">
+          <div className="space-y-2">
+            <h2 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               Sign in
             </h2>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground sm:text-[15px]">
               Enter your account details to continue.
             </p>
           </div>
@@ -147,8 +149,8 @@ function LoginForm() {
   return (
     <LoginShell>
       <Card className="border-border/80 bg-card shadow-sm">
-        <CardContent className="p-6 sm:p-7">
-          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5" noValidate>
+        <CardContent className="p-7 sm:p-9">
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6" noValidate>
             {error ? (
               <Alert variant={error.code === "EMAIL_NOT_VERIFIED" ? "warning" : "destructive"}>
                 {error.code === "EMAIL_NOT_VERIFIED" ? (
@@ -176,8 +178,10 @@ function LoginForm() {
               </Alert>
             ) : null}
 
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+            <div className="space-y-2.5">
+              <Label htmlFor="email" className="text-[15px]">
+                Email
+              </Label>
               <Input
                 id="email"
                 name="email"
@@ -186,16 +190,19 @@ function LoginForm() {
                 placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                className="h-11 text-[15px]"
                 required
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password" className="text-[15px]">
+                  Password
+                </Label>
                 <Link
                   href="/forgot-password"
-                  className="shrink-0 whitespace-nowrap text-xs text-muted-foreground transition-colors hover:text-primary hover:underline"
+                  className="shrink-0 whitespace-nowrap text-[13px] text-muted-foreground transition-colors hover:text-primary hover:underline"
                 >
                   Forgot password?
                 </Link>
@@ -209,7 +216,7 @@ function LoginForm() {
                   placeholder="Enter your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="pr-10"
+                  className="h-11 pr-11 text-[15px]"
                   required
                 />
                 <Button
@@ -217,7 +224,7 @@ function LoginForm() {
                   variant="ghost"
                   size="icon"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-1 top-1/2 h-8 w-8 -translate-y-1/2 text-muted-foreground hover:bg-transparent hover:text-foreground"
+                  className="absolute right-1.5 top-1/2 h-8 w-8 -translate-y-1/2 text-muted-foreground hover:bg-transparent hover:text-foreground"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -227,7 +234,7 @@ function LoginForm() {
 
             <AppButton
               type="submit"
-              className="w-full"
+              className="h-12 w-full text-[15px]"
               size="lg"
               loading={isSubmitting}
               loadingText="Signing in..."
@@ -235,7 +242,7 @@ function LoginForm() {
               Sign in
             </AppButton>
 
-            <p className="text-center text-xs text-muted-foreground">
+            <p className="text-center text-sm text-muted-foreground">
               No account yet?{" "}
               <Link href="/register" className="font-medium text-primary hover:underline">
                 Create one
@@ -254,7 +261,7 @@ export default function LoginPage() {
       fallback={
         <LoginShell>
           <Card className="border-border/80 bg-card shadow-sm">
-            <CardContent className="p-6 sm:p-7">
+            <CardContent className="p-7 sm:p-9">
               <LoadingState variant="lines" count={3} />
             </CardContent>
           </Card>
