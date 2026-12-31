@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { BrandLogo } from "@/components/common/brand-logo";
-import { ThemeToggle } from "@/components/common/theme-toggle";
 import { PageContainer } from "@/components/shared/page-container";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -207,8 +206,6 @@ export function SiteHeader() {
               </Button>
             </div>
           ) : null}
-
-          <ThemeToggle />
 
           {/* Mobile & Tablet navigation drawer */}
           <Sheet open={open} onOpenChange={setOpen}>

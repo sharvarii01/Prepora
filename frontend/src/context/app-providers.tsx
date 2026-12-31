@@ -8,7 +8,13 @@ import { ThemeProvider } from "@/context/theme-provider";
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+    <ThemeProvider
+      attribute="class"
+      defaultTheme="light"
+      forcedTheme="light"
+      enableSystem={false}
+      disableTransitionOnChange
+    >
       <TooltipProvider delayDuration={180}>
         <AuthProvider>
           {children}

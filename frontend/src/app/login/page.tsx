@@ -17,7 +17,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { BrandLogo } from "@/components/common/brand-logo";
-import { ThemeToggle } from "@/components/common/theme-toggle";
 import { AppButton, LoadingState } from "@/components/shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -41,10 +40,6 @@ const PLATFORM_MODULES = [
 function LoginShell({ children }: { children: React.ReactNode }) {
   return (
     <section className="relative flex min-h-screen w-full items-center justify-center px-4 py-12 sm:px-8 lg:px-12">
-      <div className="absolute right-4 top-4 sm:right-6 sm:top-6">
-        <ThemeToggle />
-      </div>
-
       <div className="mx-auto grid w-full max-w-6xl items-center gap-12 lg:grid-cols-[1.15fr_auto_1fr] lg:gap-16 xl:max-w-7xl xl:gap-20">
         {/* Left column: Minimal brand intro + 6 modules */}
         <div className="order-2 space-y-9 lg:order-1">

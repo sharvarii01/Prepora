@@ -392,10 +392,11 @@ export function DesignSystemShowcase() {
                 </AccordionContent>
               </AccordionItem>
               <AccordionItem value="item-2">
-                <AccordionTrigger>How are dark and light themes managed?</AccordionTrigger>
+                <AccordionTrigger>How is the PREPORA theme managed?</AccordionTrigger>
                 <AccordionContent>
-                  Themes swap HSL CSS custom properties on the root element via next-themes, allowing
-                  every component, surface, chart, and toast to adapt automatically.
+                  PREPORA uses a single unified light theme defined through HSL CSS custom
+                  properties on the root element, ensuring consistent contrast across every
+                  component, surface, chart, and toast.
                 </AccordionContent>
               </AccordionItem>
             </Accordion>
